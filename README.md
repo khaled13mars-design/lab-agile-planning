@@ -14,7 +14,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
 - Integrated browser for web search and website navigation, including automatic recognition of typed domain names, persistent sessions and save-location prompts for downloads
 - Persistent browser cookies/session partition
-- Automatic database creation, consistent SQLite backups via SQLite's online-backup API, and a shortcut to the local data folder
+- Automatic database creation, consistent SQLite backups, validated restore, startup recovery from the newest valid backup if the database is damaged, and a shortcut to the database folder
 - Automated tests for SQLite persistence across restarts, atomic replacement, invalid task rejection, backup integrity and backup inspection
 
 ### Run from source
@@ -45,7 +45,7 @@ Manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
-The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the folder containing the active SQLite database on your PC. Use **Backup database** to create a consistent SQLite backup, or **Restore database** to validate and restore a `.db` backup. TaskForge first creates a safety backup of the current database before restoring.
+The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the folder containing the active SQLite database on your PC. Use **Backup database** to create a consistent SQLite backup, or **Restore database** to validate and restore a `.db` backup. TaskForge first creates a safety backup of the current database before restoring. If the active database is damaged, the app preserves the damaged file and attempts recovery from the newest valid backup.
 
 ### Existing data migration
 
