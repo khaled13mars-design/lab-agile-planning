@@ -76,8 +76,14 @@ function createWindow() {
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith(appFileUrl)) event.preventDefault();
   });
-  mainWindow.on("closed", () => { mainWindow = null; browserView = null; });
-  mainWindow.loadFile(path.join(__dirname, "..", "index.html")).then(createBrowserView);
+  const ownerWindow = mainWindow;
+  mainWindow.on("closed", () => {
+    if (browserView && !browserView.webContents.isDestroyed()) browserView.webContents.close();
+    if (mainWindow === ownerWindow) { mainWindow = null; browserView = null; }
+  });
+  mainWindow.loadFile(path.join(__dirname, "..", "index.html")).then(() => {
+    if (mainWindow === ownerWindow && !ownerWindow.isDestroyed()) createBrowserView();
+  });
 }
 
 app.whenReady().then(() => {
