@@ -1,136 +1,76 @@
-const STORAGE_KEY = "taskforge.tasks.v1";
-const $ = (selector) => document.querySelector(selector);
-const statusNames = { todo: "To do", progress: "In progress", done: "Done" };
-let tasks = loadTasks();
-let editingId = null;
-
-function loadTasks() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
+/* TaskForge: local-first Kanban app with optional Supabase cloud sync. */
+const STORAGE_KEY="taskforge.tasks.v2", THEME_KEY="taskforge.theme";
+const $=s=>document.querySelector(s), statusNames={todo:"To do",progress:"In progress",done:"Done"};
+let tasks=loadTasks(), editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null;
+const config=window.TASKFORGE_SUPABASE||{};
+const configured=Boolean(config.url&&config.anonKey&&!config.url.includes("YOUR_")&&!config.anonKey.includes("YOUR_"));
+if(configured&&window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
+function loadTasks(){try{const x=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(x)?x:[]}catch{return[]}}
+function saveLocal(){localStorage.setItem(STORAGE_KEY,JSON.stringify(tasks));}
+function setStatus(message,error=false){$("#syncStatus").textContent=message;$("#syncStatus").classList.toggle("error",error);}
+function escapeHTML(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function dateLabel(d){if(!d)return"";return new Date(d+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});}
+function overdue(d,s){return d&&s!=="done"&&d<new Date().toISOString().slice(0,10);}
+function render(){
+ const q=$("#searchInput").value.trim().toLowerCase(),p=$("#priorityFilter").value;
+ const visible=tasks.filter(t=>(t.title+" "+(t.description||"")).toLowerCase().includes(q)&&(p==="all"||t.priority===p));
+ ["todo","progress","done"].forEach(s=>{const arr=visible.filter(t=>t.status===s),list=$("#"+s+"List");
+  $("#"+(s==="todo"?"todoCount":s==="progress"?"progressColumnCount":"doneColumnCount")).textContent=arr.length;
+  list.innerHTML=arr.length?arr.map(cardHTML).join(""):'<div class="empty-state">Nothing here yet.</div>';});
+ const total=tasks.length,done=tasks.filter(t=>t.status==="done").length,progress=tasks.filter(t=>t.status==="progress").length,rate=total?Math.round(done/total*100):0;
+ $("#totalCount").textContent=total;$("#progressCount").textContent=progress;$("#doneCount").textContent=done;$("#completionRate").textContent=rate+"%";$("#completionBar").style.width=rate+"%";
 }
-function saveTasks() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+function cardHTML(t){const due=t.due?'<span class="due-date '+(overdue(t.due,t.status)?"overdue":"")+'">'+(overdue(t.due,t.status)?"Overdue · ":"Due ")+dateLabel(t.due)+'</span>':"";
+ const next=t.status==="todo"?"progress":t.status==="progress"?"done":"todo",label=t.status==="todo"?"Start":t.status==="progress"?"Complete":"Reopen";
+ return '<article class="task-card" draggable="true" data-id="'+escapeHTML(t.id)+'"><h4>'+escapeHTML(t.title)+'</h4>'+(t.description?'<p>'+escapeHTML(t.description)+'</p>':"")+
+ '<div class="task-meta"><span class="priority '+escapeHTML(t.priority)+'">'+escapeHTML(t.priority)+'</span>'+due+'</div><div class="card-actions"><button data-action="move" data-status="'+next+'">'+label+' →</button><button data-action="edit">Edit</button><button class="delete-task" data-action="delete">Delete</button></div></article>';}
+function openTask(t=null,s="todo"){editingId=t?.id||null;$("#dialogTitle").textContent=t?"Edit task":"Create a task";$("#taskTitle").value=t?.title||"";$("#taskDescription").value=t?.description||"";$("#taskPriority").value=t?.priority||"medium";$("#taskDue").value=t?.due||"";$("#taskStatus").value=t?.status||s;$("#taskDialog").showModal();$("#taskTitle").focus();}
+function closeTask(){$("#taskDialog").close();$("#taskForm").reset();editingId=null;}
+async function persist(task,operation="upsert"){
+ if(!currentUser||!cloudReady){saveLocal();setStatus("Saved on this device");return;}
+ setStatus("Syncing…");
+ const payload={id:task.id,user_id:currentUser.id,title:task.title,description:task.description||"",priority:task.priority,due_date:task.due||null,status:task.status,updated_at:new Date().toISOString()};
+ let result;
+ if(operation==="delete")result=await supabase.from("tasks").delete().eq("id",task.id).eq("user_id",currentUser.id);
+ else result=await supabase.from("tasks").upsert(payload,{onConflict:"id"});
+ if(result.error){setStatus("Cloud sync failed: "+result.error.message,true);saveLocal();return;}
+ setStatus("Synced to cloud");
 }
-function escapeHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+async function refreshCloud(){if(!currentUser)return;setStatus("Loading cloud tasks…");const {data,error}=await supabase.from("tasks").select("*").order("created_at",{ascending:false});
+ if(error){setStatus("Could not load cloud tasks: "+error.message,true);return;}
+ tasks=(data||[]).map(r=>({id:r.id,title:r.title,description:r.description||"",priority:r.priority,due:r.due_date||"",status:r.status,createdAt:r.created_at,updatedAt:r.updated_at}));
+ saveLocal();render();setStatus("Synced to cloud");}
+async function handleSubmit(e){e.preventDefault();const title=$("#taskTitle").value.trim();if(!title)return;
+ const data={title,description:$("#taskDescription").value.trim(),priority:$("#taskPriority").value,due:$("#taskDue").value,status:$("#taskStatus").value};
+ let item;if(editingId){item=tasks.find(t=>t.id===editingId);Object.assign(item,data,{updatedAt:new Date().toISOString()});}
+ else{item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,createdAt:new Date().toISOString()};tasks.unshift(item);}
+ saveLocal();closeTask();render();await persist(item);}
+async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;t.status=status;t.updatedAt=new Date().toISOString();saveLocal();render();await persist(t);}
+async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;tasks=tasks.filter(x=>x.id!==id);saveLocal();render();await persist(t,"delete");}
+function exportTasks(){const blob=new Blob([JSON.stringify({app:"TaskForge",version:1,exportedAt:new Date().toISOString(),tasks},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="taskforge-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(a.href);}
+async function importTasks(file){try{const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.tasks;if(!Array.isArray(incoming))throw Error("This file does not contain a TaskForge task list.");
+ const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
+ if(!valid.length)throw Error("No valid tasks found.");if(!confirm("Import "+valid.length+" tasks? They will be added to your current board."))return;
+ tasks=[...valid,...tasks];saveLocal();render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
+async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent="Your tasks are saved in this browser. Add Supabase credentials to enable accounts and cloud sync.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="Local storage";$("#footerStorage").textContent="Saved only in this browser.";return;}
+ $("#accountBtn").disabled=false;if(currentUser){$("#accountTitle").textContent="Cloud workspace connected";$("#accountDescription").textContent="Signed in as "+currentUser.email+". Your tasks sync with your Supabase database.";$("#profileName").textContent=currentUser.email;$("#storageMode").textContent="Cloud synced";$("#accountBtn").hidden=true;$("#signOutBtn").hidden=false;$("#footerStorage").textContent="Your tasks are synced to your cloud account.";}
+ else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="Local storage";}}
+async function initAuth(){if(!cloudReady){await updateAccount();return;}
+ const {data}=await supabase.auth.getSession();currentUser=data.session?.user||null;await updateAccount();if(currentUser)await refreshCloud();
+ supabase.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;await updateAccount();if(currentUser)await refreshCloud();else{tasks=loadTasks();render();setStatus("Signed out · local data");}});
 }
-function dateLabel(date) {
-  if (!date) return "";
-  const parsed = new Date(date + "T00:00:00");
-  return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-function isOverdue(date, status) {
-  return date && status !== "done" && date < new Date().toISOString().slice(0, 10);
-}
-function render() {
-  const query = $("#searchInput").value.trim().toLowerCase();
-  const priority = $("#priorityFilter").value;
-  const visible = tasks.filter(task => {
-    const matchesText = (task.title + " " + (task.description || "")).toLowerCase().includes(query);
-    return matchesText && (priority === "all" || task.priority === priority);
-  });
-  ["todo", "progress", "done"].forEach(status => {
-    const list = $("#" + status + "List");
-    const columnTasks = visible.filter(task => task.status === status);
-    $("#" + (status === "todo" ? "todoCount" : status === "progress" ? "progressColumnCount" : "doneColumnCount")).textContent = columnTasks.length;
-    list.innerHTML = columnTasks.length ? columnTasks.map(taskCard).join("") : '<div class="empty-state">Nothing here yet.</div>';
-  });
-  const total = tasks.length;
-  const done = tasks.filter(task => task.status === "done").length;
-  const progress = tasks.filter(task => task.status === "progress").length;
-  const rate = total ? Math.round(done / total * 100) : 0;
-  $("#totalCount").textContent = total;
-  $("#progressCount").textContent = progress;
-  $("#doneCount").textContent = done;
-  $("#completionRate").textContent = rate + "%";
-  $("#completionBar").style.width = rate + "%";
-}
-function taskCard(task) {
-  const due = task.due ? '<span class="due-date ' + (isOverdue(task.due, task.status) ? "overdue" : "") + '">' + (isOverdue(task.due, task.status) ? "Overdue · " : "Due ") + dateLabel(task.due) + '</span>' : "";
-  const next = task.status === "todo" ? "progress" : task.status === "progress" ? "done" : "todo";
-  const action = task.status === "done" ? "Reopen" : task.status === "progress" ? "Complete" : "Start";
-  return '<article class="task-card" data-id="' + task.id + '"><h4>' + escapeHTML(task.title) + '</h4>' +
-    (task.description ? '<p>' + escapeHTML(task.description) + '</p>' : "") +
-    '<div class="task-meta"><span class="priority ' + task.priority + '">' + escapeHTML(task.priority) + '</span>' + due + '</div>' +
-    '<div class="card-actions"><button data-action="move" data-status="' + next + '">' + action + ' →</button><button data-action="edit">Edit</button><button class="delete-task" data-action="delete">Delete</button></div></article>';
-}
-function openDialog(task = null, defaultStatus = "todo") {
-  editingId = task ? task.id : null;
-  $("#dialogTitle").textContent = task ? "Edit task" : "Create a task";
-  $("#taskTitle").value = task?.title || "";
-  $("#taskDescription").value = task?.description || "";
-  $("#taskPriority").value = task?.priority || "medium";
-  $("#taskDue").value = task?.due || "";
-  $("#taskStatus").value = task?.status || defaultStatus;
-  $("#taskDialog").showModal();
-  $("#taskTitle").focus();
-}
-function closeDialog() {
-  $("#taskDialog").close();
-  $("#taskForm").reset();
-  editingId = null;
-}
-function handleSubmit(event) {
-  event.preventDefault();
-  const title = $("#taskTitle").value.trim();
-  if (!title) return;
-  const data = {
-    title,
-    description: $("#taskDescription").value.trim(),
-    priority: $("#taskPriority").value,
-    due: $("#taskDue").value,
-    status: $("#taskStatus").value
-  };
-  if (editingId) {
-    tasks = tasks.map(task => task.id === editingId ? { ...task, ...data, updatedAt: new Date().toISOString() } : task);
-  } else {
-    tasks.unshift({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), ...data, createdAt: new Date().toISOString() });
-  }
-  saveTasks();
-  closeDialog();
-  render();
-}
-
-$("#taskForm").addEventListener("submit", handleSubmit);
-$("#addTaskTop").addEventListener("click", () => openDialog());
-$("#closeDialog").addEventListener("click", closeDialog);
-$("#cancelDialog").addEventListener("click", closeDialog);
-$("#searchInput").addEventListener("input", render);
-$("#priorityFilter").addEventListener("change", render);
-document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => openDialog(null, button.dataset.add)));
-
-document.querySelector(".kanban-board").addEventListener("click", event => {
-  const button = event.target.closest("button[data-action]");
-  if (!button) return;
-  const card = button.closest(".task-card");
-  const task = tasks.find(item => item.id === card.dataset.id);
-  if (!task) return;
-  if (button.dataset.action === "edit") openDialog(task);
-  if (button.dataset.action === "move") {
-    task.status = button.dataset.status;
-    saveTasks();
-    render();
-  }
-  if (button.dataset.action === "delete" && confirm("Delete this task?")) {
-    tasks = tasks.filter(item => item.id !== task.id);
-    saveTasks();
-    render();
-  }
-});
-
-$("#themeToggle").addEventListener("click", () => {
-  document.body.classList.toggle("dark");
-  const dark = document.body.classList.contains("dark");
-  localStorage.setItem("taskforge.theme", dark ? "dark" : "light");
-  $("#themeToggle").textContent = dark ? "☀" : "☾";
-});
-if (localStorage.getItem("taskforge.theme") === "dark") {
-  document.body.classList.add("dark");
-  $("#themeToggle").textContent = "☀";
-}
-$("#todayLabel").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-render();
+$("#taskForm").addEventListener("submit",handleSubmit);$("#addTaskTop").addEventListener("click",()=>openTask());$("#closeDialog").addEventListener("click",closeTask);$("#cancelDialog").addEventListener("click",closeTask);
+$("#searchInput").addEventListener("input",render);$("#priorityFilter").addEventListener("change",render);document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>openTask(null,b.dataset.add)));
+$(".kanban-board").addEventListener("click",e=>{const b=e.target.closest("button[data-action]");if(!b)return;const card=b.closest(".task-card"),id=card?.dataset.id,t=tasks.find(x=>x.id===id);if(!t)return;if(b.dataset.action==="edit")openTask(t);if(b.dataset.action==="move")moveTask(id,b.dataset.status);if(b.dataset.action==="delete")deleteTask(id);});
+$(".kanban-board").addEventListener("dragstart",e=>{const c=e.target.closest(".task-card");if(!c)return;draggedId=c.dataset.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",draggedId);});
+$(".kanban-board").addEventListener("dragover",e=>{const list=e.target.closest(".task-list");if(list){e.preventDefault();list.classList.add("drag-over");}});
+$(".kanban-board").addEventListener("dragleave",e=>{const list=e.target.closest(".task-list");if(list&&!list.contains(e.relatedTarget))list.classList.remove("drag-over");});
+$(".kanban-board").addEventListener("drop",e=>{const list=e.target.closest(".task-list");if(!list)return;e.preventDefault();document.querySelectorAll(".task-list").forEach(x=>x.classList.remove("drag-over"));const id=e.dataTransfer.getData("text/plain")||draggedId;if(id)moveTask(id,list.dataset.dropStatus);draggedId=null;});
+$("#themeToggle").addEventListener("click",()=>{document.body.classList.toggle("dark");const d=document.body.classList.contains("dark");localStorage.setItem(THEME_KEY,d?"dark":"light");$("#themeToggle").textContent=d?"☀":"☾";});
+if(localStorage.getItem(THEME_KEY)==="dark"){document.body.classList.add("dark");$("#themeToggle").textContent="☀";}
+$("#exportBtn").addEventListener("click",exportTasks);$("#importBtn").addEventListener("click",()=>$("#importFile").click());$("#importFile").addEventListener("change",e=>{if(e.target.files[0])importTasks(e.target.files[0]);e.target.value="";});
+$("#accountBtn").addEventListener("click",()=>{if(!cloudReady)return;$("#authMessage").textContent="";$("#authDialog").showModal();});$("#closeAuth").addEventListener("click",()=>$("#authDialog").close());
+$("#authForm").addEventListener("submit",async e=>{e.preventDefault();if(!supabase)return;$("#authMessage").textContent="Signing in…";const {error}=await supabase.auth.signInWithPassword({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:"Signed in successfully.";});
+$("#signUpBtn").addEventListener("click",async()=>{if(!supabase)return;$("#authMessage").textContent="Creating account…";const {data,error}=await supabase.auth.signUp({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:(data.session?"Account created and signed in.":"Account created. Check your email to confirm, then sign in.");});
+$("#signOutBtn").addEventListener("click",async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)setStatus(error.message,true);});
+$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});render();initAuth();
