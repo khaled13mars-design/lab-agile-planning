@@ -12,7 +12,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Dashboard statistics, dark mode, JSON import/export
 - SQLite database stored on the computer's local disk
 - Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
-- Integrated browser for web search and website navigation
+- Integrated browser for web search and website navigation, including automatic recognition of typed domain names
 - Persistent browser cookies/session partition
 - Automatic database creation, consistent SQLite backups via SQLite's online-backup API, and a shortcut to the local data folder
 - Automated tests for SQLite persistence, atomic replacement and backup integrity
@@ -45,7 +45,7 @@ Manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
-The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the exact active data directory on your PC.
+The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the exact active data directory on your PC. Use **Backup database** to create a consistent SQLite backup, or **Restore database** to validate and restore a `.db` backup. TaskForge first creates a safety backup of the current database before restoring.
 
 ### Existing data migration
 
@@ -53,7 +53,7 @@ On first launch, if the SQLite database is empty, TaskForge checks for compatibl
 
 ## Integrated browser: current scope
 
-The Browser workspace embeds Chromium, allowing users to enter a URL or search the web from inside TaskForge. Navigation, back, forward and reload are included.
+The Browser workspace embeds Chromium, allowing users to enter a URL or search the web from inside TaskForge. Navigation, back, forward and reload are included. Typing a domain such as `example.com` opens that site directly. Optional cloud code is loaded only when cloud sync is configured, so the desktop app does not block startup on a third-party CDN.
 
 This is a browser foundation, not yet a fully autonomous research agent. AI-powered page summarization, extracting structured results from websites, multi-step browser automation, and task creation from research are planned follow-up capabilities. Some websites may block embedded browsers or require opening in the system browser.
 
