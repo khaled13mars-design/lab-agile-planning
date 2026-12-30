@@ -14,7 +14,8 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
 - Integrated browser for web search and website navigation
 - Persistent browser cookies/session partition
-- Automatic database creation and local backup support
+- Automatic database creation, online SQLite backups, and a shortcut to the local data folder
+- Automated tests for SQLite persistence, atomic replacement and backup integrity
 
 ### Run from source
 
@@ -43,7 +44,7 @@ Automatic/manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
-The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs.
+The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the exact active data directory on your PC.
 
 ### Existing data migration
 
