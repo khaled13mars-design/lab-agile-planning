@@ -13,7 +13,7 @@
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="TaskForge home"><span class="brand-mark">T</span><span>taskforge</span></a>
     <div class="workspace-label">WORKSPACE</div>
-    <nav class="side-nav" aria-label="Main navigation"><a class="nav-item active" href="#board"><span>▦</span> My board</a><a class="nav-item" href="#overview"><span>◷</span> Overview</a></nav>
+    <nav class="side-nav" aria-label="Main navigation"><a class="nav-item active" href="#board"><span>▦</span> My board</a><a class="nav-item" href="#overview"><span>◷</span> Overview</a><a class="nav-item" href="#browser"><span>⌕</span> Browser</a></nav>
     <div class="sidebar-bottom"><div class="tip-card"><span class="tip-icon">✦</span><strong>Stay in your flow</strong><p>Small steps. Consistent progress. Great work.</p></div>
       <div class="profile"><div class="avatar">TF</div><div><strong id="profileName">My workspace</strong><small id="storageMode">Local storage</small></div></div>
     </div>
@@ -39,6 +39,16 @@
         <section class="kanban-column" data-status="progress"><div class="column-heading"><div><span class="column-dot progress-dot"></span><h3>In progress</h3><span class="column-count" id="progressColumnCount">0</span></div><button class="column-add" data-add="progress" aria-label="Add task to In progress">＋</button></div><div class="task-list" id="progressList" data-drop-status="progress"></div></section>
         <section class="kanban-column" data-status="done"><div class="column-heading"><div><span class="column-dot done-dot"></span><h3>Done</h3><span class="column-count" id="doneColumnCount">0</span></div><button class="column-add" data-add="done" aria-label="Add task to Done">＋</button></div><div class="task-list" id="doneList" data-drop-status="done"></div></section>
       </div>
+    </section>
+    <section class="browser-section" id="browser">
+      <div class="board-toolbar"><div><h2>Web browser</h2><p>Search the web or enter a website address without leaving TaskForge.</p></div></div>
+      <div class="browser-toolbar">
+        <button class="secondary-button" id="browserBack" type="button" aria-label="Go back" title="Back">←</button>
+        <button class="secondary-button" id="browserForward" type="button" aria-label="Go forward" title="Forward">→</button>
+        <button class="secondary-button" id="browserReload" type="button" aria-label="Reload page" title="Reload">↻</button>
+        <form id="browserForm" class="browser-address-form"><input id="browserAddress" type="text" value="https://www.google.com" aria-label="Search or enter website address" placeholder="Search or enter website address"><button class="primary-button" type="submit">Go</button></form>
+      </div>
+      <webview id="browserView" src="https://www.google.com" partition="persist:taskforge-browser" allowpopups="false"></webview>
     </section>
     <footer class="footer"><span>Built with focus by TaskForge.</span><span id="footerStorage">Your tasks stay in this browser.</span></footer>
   </main>
