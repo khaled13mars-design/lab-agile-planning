@@ -88,20 +88,14 @@ app.whenReady().then(() => {
   ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => {
     if (!Array.isArray(tasks)) throw new TypeError("Tasks must be an array.");
     const insert = db.prepare(
-      "INSERT INTO tasks (id, payload, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at"
-    );
-    const removeMissing = db.prepare(
-      tasks.length
-        ? `DELETE FROM tasks WHERE id NOT IN (${tasks.map(() => "?").join(",")})`
-        : "DELETE FROM tasks"
+      "INSERT INTO tasks (id, payload, updated_at) VALUES (?, ?, ?)"
     );
     const transaction = db.transaction(items => {
+      db.prepare("DELETE FROM tasks").run();
       for (const task of items) {
         if (!task || typeof task.id !== "string" || typeof task.title !== "string") continue;
         insert.run(task.id, JSON.stringify(task), task.updatedAt || task.createdAt || new Date().toISOString());
       }
-      removeMissing.run(...(tasks.length ? tasks.map(task => task.id) : []));
     });
     transaction(tasks);
     return { count: db.prepare("SELECT COUNT(*) AS count FROM tasks").get().count };
