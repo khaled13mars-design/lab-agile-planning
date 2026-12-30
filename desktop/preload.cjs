@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const subscribe = (channel, callback) => {
+  if (typeof callback !== "function") return () => {};
+  const listener = (_event, value) => callback(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 contextBridge.exposeInMainWorld("taskforge", Object.freeze({
   platform: process.platform,
   db: Object.freeze({
@@ -9,5 +16,14 @@ contextBridge.exposeInMainWorld("taskforge", Object.freeze({
     backup: () => ipcRenderer.invoke("taskforge:db:backup"),
     restore: () => ipcRenderer.invoke("taskforge:db:restore"),
     openDataFolder: () => ipcRenderer.invoke("taskforge:open-data-folder")
+  }),
+  browser: Object.freeze({
+    navigate: url => ipcRenderer.invoke("taskforge:browser:navigate", url),
+    back: () => ipcRenderer.invoke("taskforge:browser:back"),
+    forward: () => ipcRenderer.invoke("taskforge:browser:forward"),
+    reload: () => ipcRenderer.invoke("taskforge:browser:reload"),
+    setBounds: bounds => ipcRenderer.send("taskforge:browser:set-bounds", bounds),
+    onNavigate: callback => subscribe("taskforge:browser:navigate", callback),
+    onError: callback => subscribe("taskforge:browser:error", callback)
   })
 }));
