@@ -12,7 +12,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Dashboard statistics, dark mode, JSON import/export
 - SQLite database stored on the computer's local disk
 - Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
-- Integrated browser for web search and website navigation, including automatic recognition of typed domain names
+- Integrated browser for web search and website navigation, including automatic recognition of typed domain names, persistent sessions and save-location prompts for downloads
 - Persistent browser cookies/session partition
 - Automatic database creation, consistent SQLite backups via SQLite's online-backup API, and a shortcut to the local data folder
 - Automated tests for SQLite persistence, atomic replacement and backup integrity
