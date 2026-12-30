@@ -80,7 +80,8 @@ function cardHTML(t){const due=t.due?'<span class="due-date '+(overdue(t.due,t.s
 function openTask(t=null,s="todo"){editingId=t?.id||null;$("#dialogTitle").textContent=t?"Edit task":"Create a task";$("#taskTitle").value=t?.title||"";$("#taskDescription").value=t?.description||"";$("#taskPriority").value=t?.priority||"medium";$("#taskDue").value=t?.due||"";$("#taskStatus").value=t?.status||s;$("#taskDialog").showModal();$("#taskTitle").focus();}
 function closeTask(){$("#taskDialog").close();$("#taskForm").reset();editingId=null;}
 async function persist(task,operation="upsert"){
- if(window.taskforge?.db){setStatus("Saved in local SQLite database");return;}\n  if(!currentUser||!cloudReady){try{await saveLocal();setStatus("Saved on this device");}catch(error){setStatus("Local save failed: "+error.message,true);}return;}
+ if(window.taskforge?.db){setStatus("Saved in local SQLite database");return;}
+  if(!currentUser||!cloudReady){try{await saveLocal();setStatus("Saved on this device");}catch(error){setStatus("Local save failed: "+error.message,true);}return;}
  setStatus("Syncing…");
  const payload={id:task.id,user_id:currentUser.id,title:task.title,description:task.description||"",priority:task.priority,due_date:task.due||null,status:task.status,updated_at:new Date().toISOString()};
  let result;
