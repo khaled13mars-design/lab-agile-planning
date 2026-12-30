@@ -8,6 +8,8 @@ let mainWindow;
 let browserView;
 let database;
 let browserDownloadHandlerAttached = false;
+let autoBackupTimer;
+let autoBackupInProgress = false;
 
 function isHttpUrl(value) {
   try { return ["http:", "https:"].includes(new URL(value).protocol); }
@@ -47,6 +49,29 @@ function openDatabase() {
       : `The damaged database was preserved as ${path.basename(preserved)}. No valid automatic backup was found, so TaskForge opened a new empty database. You can still inspect the preserved file in the database folder.`;
     dialog.showErrorBox("TaskForge database recovery", detail);
     return file;
+  }
+}
+function scheduleAutoBackup(delay = 120000) {
+  if (autoBackupTimer) clearTimeout(autoBackupTimer);
+  autoBackupTimer = setTimeout(() => { void createAutoBackup(); }, delay);
+  autoBackupTimer.unref?.();
+}
+
+async function createAutoBackup() {
+  if (!database) return;
+  if (autoBackupInProgress) { scheduleAutoBackup(30000); return; }
+  autoBackupInProgress = true;
+  try {
+    const backupDir = path.join(app.getPath("userData"), "backups");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const destination = path.join(backupDir, `taskforge-auto-${stamp}.db`);
+    await database.backup(destination);
+    const automatic = fs.readdirSync(backupDir).filter(name => name.startsWith("taskforge-auto-") && name.endsWith(".db")).map(name => ({ name, modified: fs.statSync(path.join(backupDir, name)).mtimeMs })).sort((a, b) => b.modified - a.modified);
+    for (const old of automatic.slice(14)) fs.rmSync(path.join(backupDir, old.name), { force: true });
+  } catch (error) {
+    mainWindow?.webContents.send("taskforge:backup:error", { description: error.message });
+  } finally {
+    autoBackupInProgress = false;
   }
 }
 function createBrowserView(initialUrl = null) {
@@ -133,8 +158,9 @@ function createWindow() {
 
 app.whenReady().then(() => {
   openDatabase();
+  scheduleAutoBackup(10000);
   ipcMain.handle("taskforge:db:get-all", () => database.getAll());
-  ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => database.replaceAll(tasks));
+  ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => { const result = database.replaceAll(tasks); scheduleAutoBackup(); return result; });
   ipcMain.handle("taskforge:db:get-path", () => path.join(app.getPath("userData"), "database", "taskforge.db"));
   ipcMain.handle("taskforge:open-data-folder", async () => shell.openPath(path.join(app.getPath("userData"), "database")));
   ipcMain.handle("taskforge:db:backup", async () => {
@@ -178,5 +204,5 @@ app.whenReady().then(() => {
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 }).catch(error => { dialog.showErrorBox("TaskForge could not start", error.message); app.quit(); });
 
-app.on("before-quit", () => { if (database) { database.close(); database = null; } });
+app.on("before-quit", () => { if (autoBackupTimer) clearTimeout(autoBackupTimer); if (database) { database.close(); database = null; } });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
