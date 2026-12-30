@@ -14,7 +14,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
 - Integrated browser for web search and website navigation
 - Persistent browser cookies/session partition
-- Automatic database creation, online SQLite backups, and a shortcut to the local data folder
+- Automatic database creation, consistent SQLite backups via SQLite's online-backup API, and a shortcut to the local data folder
 - Automated tests for SQLite persistence, atomic replacement and backup integrity
 
 ### Run from source
@@ -41,7 +41,7 @@ TaskForge creates a real SQLite file in Electron's user-data directory:
 
 `%APPDATA%\taskforge\database\taskforge.db`
 
-Automatic/manual database backups are stored in:
+Manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
