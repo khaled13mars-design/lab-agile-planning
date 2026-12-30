@@ -147,25 +147,4 @@ if(browserView){
  browserView.addEventListener("did-navigate-in-page",e=>{$("#browserAddress").value=e.url;});
  browserView.addEventListener("will-navigate",e=>{if(!/^https?:\/\//i.test(e.url))e.preventDefault();});
 }
-// Integrated browser controls (desktop build only).
-const browserView=$("#browserView");
-function navigateBrowser(value){
- if(!browserView)return;
- let target=value.trim();
- if(!target)return;
- if(!/^https?:\\/\\//i.test(target)){
-  target=/^(localhost|127\\.0\\.0\\.1)(:\\d+)?(\\/.*)?$/i.test(target)?"http://"+target:"https://www.google.com/search?q="+encodeURIComponent(target);
- }
- try{const url=new URL(target);if(!["http:","https:"].includes(url.protocol))throw new Error("Only web addresses are supported.");browserView.loadURL(url.href);$("#browserAddress").value=url.href;}
- catch(error){setStatus("Could not open address: "+error.message,true);}
-}
-if(browserView){
- $("#browserForm").addEventListener("submit",e=>{e.preventDefault();navigateBrowser($("#browserAddress").value);});
- $("#browserBack").addEventListener("click",()=>{if(browserView.canGoBack())browserView.goBack();});
- $("#browserForward").addEventListener("click",()=>{if(browserView.canGoForward())browserView.goForward();});
- $("#browserReload").addEventListener("click",()=>browserView.reload());
- browserView.addEventListener("did-navigate",e=>{$("#browserAddress").value=e.url;});
- browserView.addEventListener("did-navigate-in-page",e=>{$("#browserAddress").value=e.url;});
- browserView.addEventListener("will-navigate",e=>{if(!/^https?:\\/\\//i.test(e.url))e.preventDefault();});
-}
 $("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(()=>{render();initAuth();});
