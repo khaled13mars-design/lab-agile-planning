@@ -11,7 +11,7 @@
     "postinstall": "electron-builder install-app-deps",
     "dist": "electron-builder --win nsis",
     "pack": "electron-builder --dir",
-    "test": "node --test desktop/*.test.cjs"
+    "test": "node --check app.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/database.cjs && node --test desktop/*.test.cjs"
   },
   "dependencies": {
     "better-sqlite3": "^11.9.1"
