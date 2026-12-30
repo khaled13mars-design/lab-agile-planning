@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { createDatabase } = require("./database.cjs");
 
 let mainWindow;
@@ -61,8 +62,9 @@ function createWindow() {
     return { action: "deny" };
   });
 
+  const appFileUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith("file://")) event.preventDefault();
+    if (!url.startsWith(appFileUrl)) event.preventDefault();
   });
 
   mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
