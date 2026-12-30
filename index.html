@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827"><meta name="description" content="TaskForge — a focused cloud-ready Kanban task manager.">
+  <meta name="theme-color" content="#101827"><meta name="description" content="TaskForge — a local-first Kanban task manager with optional cloud sync.">
   <title>TaskForge — Plan with purpose</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
     <section class="page-heading" id="overview"><div><div class="eyebrow">YOUR PERSONAL WORKSPACE</div><h1>Make progress<span>.</span></h1><p class="subtitle">A clear mind starts with a clear plan.</p></div>
       <div class="heading-actions"><button class="secondary-button" id="exportBtn">Export</button><button class="secondary-button" id="importBtn">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-button" id="addTaskTop"><span>＋</span> New task</button></div>
     </section>
-    <section class="account-bar"><div><strong id="accountTitle">Your personal workspace</strong><p id="accountDescription">Tasks are stored in this browser. Connect a Supabase project to sync across devices.</p></div><div class="account-actions"><button class="secondary-button" id="accountBtn">Sign in / Create account</button><button class="secondary-button" id="signOutBtn" hidden>Sign out</button></div></section>
+    <section class="account-bar"><div><strong id="accountTitle">Your personal workspace</strong><p id="accountDescription">Tasks are stored in a private local database on this device. Connect Supabase only if you want cloud sync across devices.</p></div><div class="account-actions"><button class="secondary-button" id="accountBtn">Sign in / Create account</button><button class="secondary-button" id="signOutBtn" hidden>Sign out</button></div></section>
     <section class="stats-grid" aria-label="Task statistics">
       <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon purple">▤</span></div><strong id="totalCount">0</strong><small>Across your workspace</small></article>
       <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon blue">◷</span></div><strong id="progressCount">0</strong><small>Currently being worked on</small></article>
