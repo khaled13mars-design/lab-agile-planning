@@ -83,6 +83,9 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "..", "index.html")).then(() => {
     if (mainWindow === ownerWindow && !ownerWindow.isDestroyed()) createBrowserView();
+  }).catch(error => {
+    dialog.showErrorBox("TaskForge window failed to load", error.message);
+    if (!ownerWindow.isDestroyed()) ownerWindow.close();
   });
 }
 
