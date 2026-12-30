@@ -1,6 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
-const fs = require("node:fs");
 const { createDatabase } = require("./database.cjs");
 
 let mainWindow;
@@ -58,7 +57,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith("https://") || url.startsWith("http://")) shell.openExternal(url);
+      if (isHttpUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
 
@@ -75,6 +74,7 @@ app.whenReady().then(() => {
   ipcMain.handle("taskforge:db:get-all", () => database.getAll());
   ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => database.replaceAll(tasks));
   ipcMain.handle("taskforge:db:get-path", () => path.join(app.getPath("userData"), "database", "taskforge.db"));
+  ipcMain.handle("taskforge:open-data-folder", async () => shell.openPath(app.getPath("userData")));
   ipcMain.handle("taskforge:db:backup", async () => {
     const backupDir = path.join(app.getPath("userData"), "backups");
     const destination = path.join(backupDir, `taskforge-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
