@@ -41,7 +41,7 @@ TaskForge creates a real SQLite file in Electron's user-data directory:
 
 `%APPDATA%\taskforge\database\taskforge.db`
 
-Manual database backups are stored in:
+Automatic and manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
