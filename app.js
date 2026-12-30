@@ -41,8 +41,11 @@ async function initLocalDB(){
      localDB=await openLocalDB();
      const legacy=await readLocalTasks();
      if(legacy.length){tasks=legacy;await window.taskforge.db.replaceAll(tasks);}
+    }catch{
+     if(!tasks.length)setStatus("Could not migrate old browser tasks; use JSON import if needed",true);
+    }finally{
      localDB?.close();localDB=null;
-    }catch{localDB=null;}
+    }
     if(!tasks.length){
      try{const legacy=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(legacy)&&legacy.length){tasks=legacy;await window.taskforge.db.replaceAll(tasks);}}
      catch{}
