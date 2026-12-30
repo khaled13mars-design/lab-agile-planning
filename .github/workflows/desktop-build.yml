@@ -1,14 +1,17 @@
 name: Build TaskForge Desktop
 on:
+  push:
+    branches: [main, "feature/taskforge-desktop"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 concurrency:
   group: taskforge-desktop-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   windows-installer:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
