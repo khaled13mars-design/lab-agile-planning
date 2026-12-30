@@ -178,6 +178,7 @@ if(browserView&&window.taskforge?.browser){
 }
 if(window.taskforge?.db){
  $("#backupDbBtn").hidden=false;$("#restoreDbBtn").hidden=false;$("#openDataFolderBtn").hidden=false;
+ window.taskforge.db.onBackupError(error=>setStatus("Automatic backup failed: "+(error.description||"unknown error"),true));
  $("#backupDbBtn").addEventListener("click",async()=>{try{const path=await window.taskforge.db.backup();setStatus("Database backup saved: "+path);}catch(error){setStatus("Backup failed: "+error.message,true);}});
  $("#restoreDbBtn").addEventListener("click",async()=>{try{const incoming=await window.taskforge.db.restore();if(!incoming)return;if(!confirm("Restore "+incoming.length+" tasks from this backup? Your current database will first be backed up."))return;await window.taskforge.db.backup();await window.taskforge.db.replaceAll(incoming);tasks=incoming;render();setStatus("Database restored successfully");}catch(error){setStatus("Restore failed: "+error.message,true);}});
  $("#openDataFolderBtn").addEventListener("click",async()=>{try{const error=await window.taskforge.db.openDataFolder();if(error)setStatus("Could not open data folder: "+error,true);}catch(error){setStatus("Could not open data folder: "+error.message,true);}});
