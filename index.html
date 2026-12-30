@@ -2,10 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827"><meta name="description" content="TaskForge — a local-first Kanban task manager with optional cloud sync.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="theme-color" content="#101827"><meta name="description" content="TaskForge — a local-first Kanban task manager with optional cloud sync.">
   <title>TaskForge — Plan with purpose</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,7 +11,7 @@
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="TaskForge home"><span class="brand-mark">T</span><span>taskforge</span></a>
     <div class="workspace-label">WORKSPACE</div>
-    <nav class="side-nav" aria-label="Main navigation"><a class="nav-item active" href="#board"><span>▦</span> My board</a><a class="nav-item" href="#overview"><span>◷</span> Overview</a></nav>
+    <nav class="side-nav" aria-label="Main navigation"><a class="nav-item active" href="#board"><span>▦</span> My board</a><a class="nav-item" href="#overview"><span>◷</span> Overview</a><a class="nav-item" href="#browser"><span>⌕</span> Browser</a></nav>
     <div class="sidebar-bottom"><div class="tip-card"><span class="tip-icon">✦</span><strong>Stay in your flow</strong><p>Small steps. Consistent progress. Great work.</p></div>
       <div class="profile"><div class="avatar">TF</div><div><strong id="profileName">My workspace</strong><small id="storageMode">Local storage</small></div></div>
     </div>
@@ -25,7 +23,7 @@
     <section class="page-heading" id="overview"><div><div class="eyebrow">YOUR PERSONAL WORKSPACE</div><h1>Make progress<span>.</span></h1><p class="subtitle">A clear mind starts with a clear plan.</p></div>
       <div class="heading-actions"><button class="secondary-button" id="exportBtn">Export</button><button class="secondary-button" id="importBtn">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-button" id="addTaskTop"><span>＋</span> New task</button></div>
     </section>
-    <section class="account-bar"><div><strong id="accountTitle">Your personal workspace</strong><p id="accountDescription">Tasks are stored in a private local database on this device. Connect Supabase only if you want cloud sync across devices.</p></div><div class="account-actions"><button class="secondary-button" id="accountBtn">Sign in / Create account</button><button class="secondary-button" id="signOutBtn" hidden>Sign out</button></div></section>
+    <section class="account-bar"><div><strong id="accountTitle">Your personal workspace</strong><p id="accountDescription">Tasks are stored locally on this device. No account or internet connection is needed.</p></div><div class="account-actions"><button class="secondary-button" id="accountBtn">Sign in / Create account</button><button class="secondary-button" id="backupDbBtn" hidden>Backup database</button><button class="secondary-button" id="restoreDbBtn" hidden>Restore database</button><button class="secondary-button" id="openDataFolderBtn" hidden>Open data folder</button><button class="secondary-button" id="signOutBtn" hidden>Sign out</button></div></section>
     <section class="stats-grid" aria-label="Task statistics">
       <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon purple">▤</span></div><strong id="totalCount">0</strong><small>Across your workspace</small></article>
       <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon blue">◷</span></div><strong id="progressCount">0</strong><small>Currently being worked on</small></article>
@@ -39,6 +37,16 @@
         <section class="kanban-column" data-status="progress"><div class="column-heading"><div><span class="column-dot progress-dot"></span><h3>In progress</h3><span class="column-count" id="progressColumnCount">0</span></div><button class="column-add" data-add="progress" aria-label="Add task to In progress">＋</button></div><div class="task-list" id="progressList" data-drop-status="progress"></div></section>
         <section class="kanban-column" data-status="done"><div class="column-heading"><div><span class="column-dot done-dot"></span><h3>Done</h3><span class="column-count" id="doneColumnCount">0</span></div><button class="column-add" data-add="done" aria-label="Add task to Done">＋</button></div><div class="task-list" id="doneList" data-drop-status="done"></div></section>
       </div>
+    </section>
+    <section class="browser-section" id="browser">
+      <div class="board-toolbar"><div><h2>Web browser</h2><p>Search the web or enter a website address without leaving TaskForge.</p></div></div>
+      <div class="browser-toolbar">
+        <button class="secondary-button" id="browserBack" type="button" aria-label="Go back" title="Back">←</button>
+        <button class="secondary-button" id="browserForward" type="button" aria-label="Go forward" title="Forward">→</button>
+        <button class="secondary-button" id="browserReload" type="button" aria-label="Reload page" title="Reload">↻</button>
+        <form id="browserForm" class="browser-address-form"><input id="browserAddress" type="text" value="https://www.google.com" aria-label="Search or enter website address" placeholder="Search or enter website address"><button class="primary-button" type="submit">Go</button></form><span id="browserStatus" role="status">Browser ready</span>
+      </div>
+      <div id="browserView" class="browser-view-placeholder" aria-label="Integrated web browser"></div>
     </section>
     <footer class="footer"><span>Built with focus by TaskForge.</span><span id="footerStorage">Your tasks stay in this browser.</span></footer>
   </main>
@@ -56,6 +64,6 @@
   <label class="form-label">Password<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></label>
   <div class="dialog-actions"><button type="button" class="secondary-button" id="signUpBtn">Create account</button><button type="submit" class="primary-button">Sign in</button></div><p id="authMessage" class="auth-message" role="status"></p>
 </form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script src="supabase-config.js"></script><script src="app.js"></script>
 </body></html>
