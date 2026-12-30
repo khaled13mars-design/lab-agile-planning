@@ -46,7 +46,7 @@ Use **Backup database** to create a consistent SQLite backup. **Restore database
 
 ## Integrated browser
 
-The Browser workspace embeds a Chromium webview. It is isolated from the desktop Node.js process and uses a persistent browser partition. Some websites may block embedded browsing or require opening in the system browser.
+The Browser workspace embeds Chromium using Electron's WebContentsView API, positioned over a DOM placeholder and isolated in its own persistent session. It is isolated from the desktop Node.js process and uses a persistent browser partition. Some websites may block embedded browsing or require opening in the system browser.
 
 ## Current scope and limitations
 
