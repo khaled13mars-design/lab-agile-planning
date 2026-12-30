@@ -41,6 +41,29 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
+    if (!/^https?:\\/\\//i.test(params.src || "")) {
+      event.preventDefault();
+      return;
+    }
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.webSecurity = true;
+    webPreferences.allowRunningInsecureContent = false;
+  });
+
+  mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\\/\\//i.test(url)) shell.openExternal(url);
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => {
+      if (!/^https?:\\/\\//i.test(url)) event.preventDefault();
+    });
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: "deny" };
@@ -101,7 +124,9 @@ app.whenReady().then(() => {
   });
 });
 
-app.on("window-all-closed", () => {
+app.on("before-quit", () => {
   if (db) { db.pragma("wal_checkpoint(TRUNCATE)"); db.close(); db = null; }
+});
+app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
