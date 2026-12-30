@@ -4,7 +4,14 @@ const $=s=>document.querySelector(s), statusNames={todo:"To do",progress:"In pro
 let tasks=[], editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null, localDB=null;
 const config=window.TASKFORGE_SUPABASE||{};
 const configured=Boolean(config.url&&config.anonKey&&!config.url.includes("YOUR_")&&!config.anonKey.includes("YOUR_"));
-if(!window.taskforge&&configured&&window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
+async function loadCloudLibrary(){
+ if(window.taskforge||!configured)return;
+ if(!window.supabase?.createClient){
+  await new Promise(resolve=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";script.onload=resolve;script.onerror=resolve;document.head.appendChild(script);});
+ }
+ if(window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
+ else setStatus("Cloud library unavailable; local tasks remain available",true);
+}
 function openLocalDB(){
  return new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("IndexedDB is not supported"));return;}
@@ -157,4 +164,4 @@ if(window.taskforge?.db){
  $("#browser").hidden=true;
  document.querySelector('a[href="#browser"]')?.setAttribute("hidden","");
 }
-$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(()=>{render();initAuth();});
+$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(async()=>{render();await loadCloudLibrary();initAuth();});
