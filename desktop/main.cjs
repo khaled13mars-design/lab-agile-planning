@@ -1,10 +1,10 @@
 const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const Database = require("better-sqlite3");
+const { createDatabase } = require("./database.cjs");
 
 let mainWindow;
-let db;
+let database;
 
 function isHttpUrl(value) {
   try { return ["http:", "https:"].includes(new URL(value).protocol); }
@@ -12,20 +12,8 @@ function isHttpUrl(value) {
 }
 
 function openDatabase() {
-  const directory = path.join(app.getPath("userData"), "database");
-  fs.mkdirSync(directory, { recursive: true });
-  const file = path.join(directory, "taskforge.db");
-  db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS tasks (
-      id TEXT PRIMARY KEY,
-      payload TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS tasks_updated_at_idx ON tasks(updated_at);
-  `);
+  const file = path.join(app.getPath("userData"), "database", "taskforge.db");
+  database = createDatabase(file);
   return file;
 }
 
@@ -84,36 +72,13 @@ function createWindow() {
 app.whenReady().then(() => {
   openDatabase();
 
-  ipcMain.handle("taskforge:db:get-all", () =>
-    db.prepare("SELECT payload FROM tasks ORDER BY updated_at DESC")
-      .all()
-      .map(row => JSON.parse(row.payload))
-  );
-
-  ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => {
-    if (!Array.isArray(tasks)) throw new TypeError("Tasks must be an array.");
-    const insert = db.prepare(
-      "INSERT INTO tasks (id, payload, updated_at) VALUES (?, ?, ?)"
-    );
-    const transaction = db.transaction(items => {
-      db.prepare("DELETE FROM tasks").run();
-      for (const task of items) {
-        if (!task || typeof task.id !== "string" || typeof task.title !== "string") continue;
-        insert.run(task.id, JSON.stringify(task), task.updatedAt || task.createdAt || new Date().toISOString());
-      }
-    });
-    transaction(tasks);
-    return { count: db.prepare("SELECT COUNT(*) AS count FROM tasks").get().count };
-  });
-
+  ipcMain.handle("taskforge:db:get-all", () => database.getAll());
+  ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => database.replaceAll(tasks));
   ipcMain.handle("taskforge:db:get-path", () => path.join(app.getPath("userData"), "database", "taskforge.db"));
-
   ipcMain.handle("taskforge:db:backup", async () => {
     const backupDir = path.join(app.getPath("userData"), "backups");
-    fs.mkdirSync(backupDir, { recursive: true });
     const destination = path.join(backupDir, `taskforge-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
-    await db.backup(destination);
-    return destination;
+    return database.backup(destination);
   });
 
   createWindow();
@@ -123,7 +88,7 @@ app.whenReady().then(() => {
 });
 
 app.on("before-quit", () => {
-  if (db) { db.pragma("wal_checkpoint(TRUNCATE)"); db.close(); db = null; }
+  if (database) { database.close(); database = null; }
 });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
