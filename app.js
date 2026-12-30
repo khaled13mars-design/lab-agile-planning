@@ -163,6 +163,7 @@ if(browserView&&window.taskforge?.browser){
   const width=Math.max(0,right-left),height=Math.max(0,bottom-top);
   window.taskforge.browser.setBounds({x:left,y:top,width,height,visible:width>1&&height>1&&document.visibilityState==="visible"});
  };
+ window.taskforge.browser.onReady(updateBrowserBounds);
  const browserResizeObserver=new ResizeObserver(updateBrowserBounds);browserResizeObserver.observe(browserView);
  window.addEventListener("scroll",updateBrowserBounds,{passive:true});window.addEventListener("resize",updateBrowserBounds);document.addEventListener("visibilitychange",updateBrowserBounds);
  requestAnimationFrame(updateBrowserBounds);
