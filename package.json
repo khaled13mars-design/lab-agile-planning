@@ -10,7 +10,7 @@
     "start": "npm run rebuild:electron && electron .",
     "dist": "npm run rebuild:electron && electron-builder --win nsis",
     "pack": "npm run rebuild:electron && electron-builder --dir",
-    "test": "node --check app.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/database.cjs && node --test desktop/*.test.cjs",
+    "test": "node --check app.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/database.cjs && npm rebuild better-sqlite3 && node --test desktop/*.test.cjs",
     "rebuild:electron": "electron-builder install-app-deps"
   },
   "dependencies": {
