@@ -5,7 +5,7 @@
 /* Cloud account, import/export and drag-and-drop additions */
 .heading-actions,.account-actions{display:flex;align-items:center;gap:8px}.heading-actions .secondary-button,.account-bar .secondary-button{font-size:11px;padding:10px 12px}
 .account-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 17px;margin:0 0 18px;box-shadow:var(--shadow)}
-.account-bar strong{font-size:12px}.account-bar p{font-size:11px;color:var(--muted);margin:4px 0 0}.sync-status{font-size:10px;color:#4a9e79}.sync-status.error{color:#d76b62}
+.account-bar strong{font-size:12px}.account-bar p{font-size:11px;color:var(--muted);margin:4px 0 0;overflow-wrap:anywhere}.sync-status{font-size:10px;color:#4a9e79}.sync-status.error{color:#d76b62}
 .task-card[draggable=true]{cursor:grab}.task-card[draggable=true]:active{cursor:grabbing}.task-list.drag-over{outline:2px dashed var(--accent);outline-offset:3px;border-radius:8px;min-height:80px}
 .auth-help{font-size:12px;line-height:1.6;color:var(--muted)}.auth-message{font-size:11px;color:var(--accent);min-height:16px;margin:12px 0 0;overflow-wrap:anywhere}
 button:disabled{opacity:.55;cursor:not-allowed}body.dark .account-bar{background:var(--surface)}
