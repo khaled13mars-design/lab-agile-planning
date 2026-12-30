@@ -6,6 +6,11 @@ const Database = require("better-sqlite3");
 let mainWindow;
 let db;
 
+function isHttpUrl(value) {
+  try { return ["http:", "https:"].includes(new URL(value).protocol); }
+  catch { return false; }
+}
+
 function openDatabase() {
   const directory = path.join(app.getPath("userData"), "database");
   fs.mkdirSync(directory, { recursive: true });
@@ -42,7 +47,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
-    if (!String(params.src || "").startsWith("https://") && !String(params.src || "").startsWith("http://")) {
+    if (!isHttpUrl(String(params.src || ""))) {
       event.preventDefault();
       return;
     }
@@ -56,11 +61,11 @@ function createWindow() {
 
   mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith("https://") || url.startsWith("http://")) shell.openExternal(url);
+      if (isHttpUrl(url)) shell.openExternal(url);
       return { action: "deny" };
     });
     contents.on("will-navigate", (event, url) => {
-      if (!url.startsWith("https://") && !url.startsWith("http://")) event.preventDefault();
+      if (!isHttpUrl(url)) event.preventDefault();
     });
   });
 
@@ -106,9 +111,8 @@ app.whenReady().then(() => {
   ipcMain.handle("taskforge:db:backup", async () => {
     const backupDir = path.join(app.getPath("userData"), "backups");
     fs.mkdirSync(backupDir, { recursive: true });
-    db.pragma("wal_checkpoint(TRUNCATE)");
     const destination = path.join(backupDir, `taskforge-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
-    fs.copyFileSync(path.join(app.getPath("userData"), "database", "taskforge.db"), destination);
+    await db.backup(destination);
     return destination;
   });
 
