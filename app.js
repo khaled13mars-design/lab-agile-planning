@@ -1,7 +1,7 @@
 /* TaskForge: local-first Kanban app with optional Supabase cloud sync. */
 const STORAGE_KEY="taskforge.tasks.v2", THEME_KEY="taskforge.theme";
 const $=s=>document.querySelector(s), statusNames={todo:"To do",progress:"In progress",done:"Done"};
-let tasks=[], editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null, localDB=null;
+let tasks=[], editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null, localDB=null, localDatabasePath="";
 const config=window.TASKFORGE_SUPABASE||{};
 const configured=Boolean(config.url&&config.anonKey&&!config.url.includes("YOUR_")&&!config.anonKey.includes("YOUR_"));
 async function loadCloudLibrary(){
@@ -36,6 +36,7 @@ async function initLocalDB(){
  if(window.taskforge?.db){
   try{
    tasks=await window.taskforge.db.getAll();
+   localDatabasePath=await window.taskforge.db.getPath();
    if(!tasks.length){
     try{
      localDB=await openLocalDB();
@@ -121,7 +122,7 @@ async function importTasks(file){try{const parsed=JSON.parse(await file.text()),
  const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
  if(!valid.length)throw Error("No valid tasks found.");if(!confirm("Import "+valid.length+" tasks? They will be added to your current board."))return;
  const previous=tasks;tasks=[...valid,...tasks];try{await saveLocal();}catch(error){tasks=previous;render();throw error;}render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
-async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent=window.taskforge?"Private desktop workspace":"Local mode";$("#accountDescription").textContent=window.taskforge?"Your tasks live in a SQLite database on this PC. The integrated browser keeps its own local session. No account or internet connection is needed for task management.":"Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent=window.taskforge?"Cloud sync is off in desktop edition":"Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent=window.taskforge?"Local SQLite":"On-device database";$("#footerStorage").textContent=window.taskforge?"Stored on this computer in a SQLite database.":"Stored on this device in this browser.";return;}
+async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent=window.taskforge?"Private desktop workspace":"Local mode";$("#accountDescription").textContent=window.taskforge?"Your tasks live in a SQLite database on this PC. Database file: "+(localDatabasePath||"opening…")+". The integrated browser keeps its own local session. No account or internet connection is needed for task management.":"Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent=window.taskforge?"Cloud sync is off in desktop edition":"Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent=window.taskforge?"Local SQLite":"On-device database";$("#footerStorage").textContent=window.taskforge?"Stored on this computer in a SQLite database.":"Stored on this device in this browser.";return;}
  $("#accountBtn").disabled=false;if(currentUser){$("#accountTitle").textContent="Cloud workspace connected";$("#accountDescription").textContent="Signed in as "+currentUser.email+". Your tasks sync with your Supabase database.";$("#profileName").textContent=currentUser.email;$("#storageMode").textContent="Cloud synced";$("#accountBtn").hidden=true;$("#signOutBtn").hidden=false;$("#footerStorage").textContent="Your tasks are synced to your cloud account.";}
  else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="On-device database";}}
 async function initAuth(){if(!cloudReady){await updateAccount();return;}
