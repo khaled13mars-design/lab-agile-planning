@@ -3,3 +3,11 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Node / Electron desktop build
+node_modules/
+dist/
+release/
+*.db
+*.db-shm
+*.db-wal
