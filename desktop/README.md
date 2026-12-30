@@ -5,7 +5,7 @@ TaskForge Desktop wraps the existing TaskForge interface in Electron and stores 
 ## Requirements
 
 - Windows 10/11 x64
-- Node.js 20 LTS or newer
+- Node.js 24 LTS or newer
 - npm
 
 ## Run from source
