@@ -6,6 +6,7 @@ const { createDatabase } = require("./database.cjs");
 let mainWindow;
 let browserView;
 let database;
+let browserDownloadHandlerAttached = false;
 
 function isHttpUrl(value) {
   try { return ["http:", "https:"].includes(new URL(value).protocol); }
@@ -19,9 +20,21 @@ function openDatabase() {
 }
 
 function createBrowserView(initialUrl = null) {
+  const browserSession = session.fromPartition("persist:taskforge-browser");
+  if (!browserDownloadHandlerAttached) {
+    browserSession.on("will-download", (event, item) => {
+      item.pause();
+      const defaultPath = path.join(app.getPath("downloads"), path.basename(item.getFilename()));
+      dialog.showSaveDialog(mainWindow, { title: "Save download", defaultPath }).then(result => {
+        if (result.canceled || !result.filePath) item.cancel();
+        else { item.setSavePath(result.filePath); item.resume(); }
+      }).catch(() => item.cancel());
+    });
+    browserDownloadHandlerAttached = true;
+  }
   browserView = new WebContentsView({
     webPreferences: {
-      session: session.fromPartition("persist:taskforge-browser"),
+      session: browserSession,
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
