@@ -10,6 +10,7 @@ test("SQLite persists tasks across database reopen", t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "database", "taskforge.db");
   let db = createDatabase(file);
+  t.after(() => { try { db.close(); } catch {} });
   const tasks = [
     { id: "one", title: "Build", status: "todo", priority: "high" },
     { id: "two", title: "Test", status: "done", priority: "medium" }
@@ -29,6 +30,7 @@ test("replaceAll is atomic and rejects invalid input", t => {
   t.after(() => db.close());
   db.replaceAll([{ id: "safe", title: "Keep me" }]);
   assert.throws(() => db.replaceAll(null), /array/);
+  assert.throws(() => db.replaceAll([{ id: "duplicate", title: "First" }, { id: "duplicate", title: "Second" }]));
   assert.equal(db.count(), 1);
   assert.equal(db.getAll()[0].id, "safe");
 });
