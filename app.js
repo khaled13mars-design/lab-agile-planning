@@ -1,12 +1,43 @@
 /* TaskForge: local-first Kanban app with optional Supabase cloud sync. */
 const STORAGE_KEY="taskforge.tasks.v2", THEME_KEY="taskforge.theme";
 const $=s=>document.querySelector(s), statusNames={todo:"To do",progress:"In progress",done:"Done"};
-let tasks=loadTasks(), editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null;
+let tasks=[], editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null, localDB=null;
 const config=window.TASKFORGE_SUPABASE||{};
 const configured=Boolean(config.url&&config.anonKey&&!config.url.includes("YOUR_")&&!config.anonKey.includes("YOUR_"));
 if(configured&&window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
-function loadTasks(){try{const x=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(x)?x:[]}catch{return[]}}
-function saveLocal(){localStorage.setItem(STORAGE_KEY,JSON.stringify(tasks));}
+function openLocalDB(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(new Error("IndexedDB is not supported"));return;}
+  const request=indexedDB.open("TaskForgeDatabase",1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("tasks"))db.createObjectStore("tasks",{keyPath:"id"});};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+}
+function readLocalTasks(){
+ return new Promise((resolve,reject)=>{const tx=localDB.transaction("tasks","readonly"),req=tx.objectStore("tasks").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
+}
+function saveLocal(){
+ if(!localDB)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const tx=localDB.transaction("tasks","readwrite"),store=tx.objectStore("tasks");
+  store.clear();tasks.forEach(task=>store.put(task));
+  tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });
+}
+async function initLocalDB(){
+ try{
+  localDB=await openLocalDB();
+  tasks=await readLocalTasks();
+  if(!tasks.length){
+   try{const legacy=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(legacy)&&legacy.length){tasks=legacy;await saveLocal();localStorage.removeItem(STORAGE_KEY);}}
+   catch{}
+  }
+  setStatus("Saved in this browser's local database");
+ }catch(error){
+  try{const legacy=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");tasks=Array.isArray(legacy)?legacy:[];}catch{tasks=[];}
+  setStatus("Local database unavailable; using browser storage",true);
+ }
+}
 function setStatus(message,error=false){$("#syncStatus").textContent=message;$("#syncStatus").classList.toggle("error",error);}
 function escapeHTML(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function dateLabel(d){if(!d)return"";return new Date(d+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});}
@@ -52,9 +83,9 @@ async function importTasks(file){try{const parsed=JSON.parse(await file.text()),
  const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
  if(!valid.length)throw Error("No valid tasks found.");if(!confirm("Import "+valid.length+" tasks? They will be added to your current board."))return;
  tasks=[...valid,...tasks];saveLocal();render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
-async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent="Your tasks are saved in this browser. Add Supabase credentials to enable accounts and cloud sync.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="Local storage";$("#footerStorage").textContent="Saved only in this browser.";return;}
+async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent="Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="On-device database";$("#footerStorage").textContent="Stored on this device in this browser.";return;}
  $("#accountBtn").disabled=false;if(currentUser){$("#accountTitle").textContent="Cloud workspace connected";$("#accountDescription").textContent="Signed in as "+currentUser.email+". Your tasks sync with your Supabase database.";$("#profileName").textContent=currentUser.email;$("#storageMode").textContent="Cloud synced";$("#accountBtn").hidden=true;$("#signOutBtn").hidden=false;$("#footerStorage").textContent="Your tasks are synced to your cloud account.";}
- else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="Local storage";}}
+ else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="On-device database";}}
 async function initAuth(){if(!cloudReady){await updateAccount();return;}
  const {data}=await supabase.auth.getSession();currentUser=data.session?.user||null;await updateAccount();if(currentUser)await refreshCloud();
  supabase.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;await updateAccount();if(currentUser)await refreshCloud();else{tasks=[];localStorage.removeItem(STORAGE_KEY);render();setStatus("Signed out · cloud data cleared from this browser");}});
@@ -73,4 +104,4 @@ $("#accountBtn").addEventListener("click",()=>{if(!cloudReady)return;$("#authMes
 $("#authForm").addEventListener("submit",async e=>{e.preventDefault();if(!supabase)return;$("#authMessage").textContent="Signing in…";const {error}=await supabase.auth.signInWithPassword({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:"Signed in successfully.";});
 $("#signUpBtn").addEventListener("click",async()=>{if(!supabase)return;$("#authMessage").textContent="Creating account…";const {data,error}=await supabase.auth.signUp({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:(data.session?"Account created and signed in.":"Account created. Check your email to confirm, then sign in.");});
 $("#signOutBtn").addEventListener("click",async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)setStatus(error.message,true);});
-$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});render();initAuth();
+$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(()=>{render();initAuth();});
