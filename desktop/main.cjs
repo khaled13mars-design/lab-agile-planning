@@ -42,7 +42,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
-    if (!/^https?:\\/\\//i.test(params.src || "")) {
+    if (!String(params.src || "").startsWith("https://") && !String(params.src || "").startsWith("http://")) {
       event.preventDefault();
       return;
     }
@@ -56,16 +56,16 @@ function createWindow() {
 
   mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\\/\\//i.test(url)) shell.openExternal(url);
+      if (url.startsWith("https://") || url.startsWith("http://")) shell.openExternal(url);
       return { action: "deny" };
     });
     contents.on("will-navigate", (event, url) => {
-      if (!/^https?:\\/\\//i.test(url)) event.preventDefault();
+      if (!url.startsWith("https://") && !url.startsWith("http://")) event.preventDefault();
     });
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+      if (url.startsWith("https://") || url.startsWith("http://")) shell.openExternal(url);
     return { action: "deny" };
   });
 
