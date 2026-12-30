@@ -42,6 +42,8 @@ Backups are written under:
 
 On first desktop launch, TaskForge checks the previous TaskForge IndexedDB database and imports its tasks into SQLite if the new SQLite database is empty. The old browser data is not deleted by this migration. The desktop also checks the legacy TaskForge localStorage key. Data in a separate Chrome or Edge profile must be moved using JSON export/import.
 
+Use **Backup database** to create a consistent SQLite backup. **Restore database** opens a file picker, checks SQLite integrity and TaskForge task records, creates a safety backup of the current database, then restores the selected backup. **Open data folder** opens the application data directory.
+
 ## Integrated browser
 
 The Browser workspace embeds a Chromium webview. It is isolated from the desktop Node.js process and uses a persistent browser partition. Some websites may block embedded browsing or require opening in the system browser.
