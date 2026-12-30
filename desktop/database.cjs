@@ -16,6 +16,8 @@ function createDatabase(filePath) {
       );
       CREATE INDEX IF NOT EXISTS tasks_updated_at_idx ON tasks(updated_at);
     `);
+    const columns = new Set(db.pragma("table_info(tasks)").map(column => column.name));
+    if (!["id", "payload", "updated_at"].every(column => columns.has(column))) throw new Error("TaskForge database schema is incomplete.");
   } catch (error) {
     try { db.close(); } catch {}
     throw error;
