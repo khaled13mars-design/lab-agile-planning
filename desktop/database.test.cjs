@@ -35,6 +35,30 @@ test("replaceAll is atomic and rejects invalid input", t => {
   assert.equal(db.getAll()[0].id, "safe");
 });
 
+test("replaceAll rejects invalid records without changing existing data", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "taskforge-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const db = createDatabase(path.join(dir, "taskforge.db"));
+  t.after(() => db.close());
+  db.replaceAll([{ id: "keep", title: "Keep", status: "todo", priority: "low" }]);
+  assert.throws(() => db.replaceAll([{ id: "bad", title: "Bad", status: "unknown", priority: "low" }]));
+  assert.equal(db.count(), 1);
+  assert.equal(db.getAll()[0].id, "keep");
+});
+
+test("readBackup validates and reads a TaskForge SQLite backup", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "taskforge-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const source = createDatabase(path.join(dir, "source.db"));
+  t.after(() => source.close());
+  source.replaceAll([{ id: "restore-me", title: "Restore me", status: "todo", priority: "high" }]);
+  const backupPath = await source.backup(path.join(dir, "backups", "valid.db"));
+  assert.equal(source.readBackup(backupPath)[0].id, "restore-me");
+  const invalidPath = path.join(dir, "not-a-database.db");
+  fs.writeFileSync(invalidPath, "not sqlite");
+  assert.throws(() => source.readBackup(invalidPath));
+});
+
 test("SQLite backup is a readable independent database", async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "taskforge-test-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
