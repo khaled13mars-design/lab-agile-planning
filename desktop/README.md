@@ -40,7 +40,7 @@ Backups are written under:
 
 ## Existing browser data migration
 
-On first desktop launch, TaskForge checks the previous TaskForge IndexedDB database and imports its tasks into SQLite if the new SQLite database is empty. The old browser data is not deleted by this migration.
+On first desktop launch, TaskForge checks the previous TaskForge IndexedDB database and imports its tasks into SQLite if the new SQLite database is empty. The old browser data is not deleted by this migration. The desktop also checks the legacy TaskForge localStorage key. Data in a separate Chrome or Edge profile must be moved using JSON export/import.
 
 ## Integrated browser
 
