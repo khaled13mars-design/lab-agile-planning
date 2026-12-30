@@ -57,7 +57,7 @@ async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="L
  else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="Local storage";}}
 async function initAuth(){if(!cloudReady){await updateAccount();return;}
  const {data}=await supabase.auth.getSession();currentUser=data.session?.user||null;await updateAccount();if(currentUser)await refreshCloud();
- supabase.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;await updateAccount();if(currentUser)await refreshCloud();else{tasks=loadTasks();render();setStatus("Signed out · local data");}});
+ supabase.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;await updateAccount();if(currentUser)await refreshCloud();else{tasks=[];localStorage.removeItem(STORAGE_KEY);render();setStatus("Signed out · cloud data cleared from this browser");}});
 }
 $("#taskForm").addEventListener("submit",handleSubmit);$("#addTaskTop").addEventListener("click",()=>openTask());$("#closeDialog").addEventListener("click",closeTask);$("#cancelDialog").addEventListener("click",closeTask);
 $("#searchInput").addEventListener("input",render);$("#priorityFilter").addEventListener("change",render);document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>openTask(null,b.dataset.add)));
