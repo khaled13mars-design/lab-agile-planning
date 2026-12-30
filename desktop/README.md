@@ -14,6 +14,7 @@ From the repository root:
 
 ```powershell
 npm install
+npm test
 npm start
 ```
 
