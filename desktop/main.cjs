@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createDatabase } = require("./database.cjs");
@@ -83,6 +83,15 @@ app.whenReady().then(() => {
     return database.backup(destination);
   });
 
+  ipcMain.handle("taskforge:db:restore", async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "Restore TaskForge database",
+      properties: ["openFile"],
+      filters: [{ name: "TaskForge SQLite backup", extensions: ["db", "sqlite", "sqlite3"] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    return database.readBackup(result.filePaths[0]);
+  });
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
