@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s), statusNames={todo:"To do",progress:"In pro
 let tasks=[], editingId=null, supabase=null, currentUser=null, cloudReady=false, draggedId=null, localDB=null;
 const config=window.TASKFORGE_SUPABASE||{};
 const configured=Boolean(config.url&&config.anonKey&&!config.url.includes("YOUR_")&&!config.anonKey.includes("YOUR_"));
-if(configured&&window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
+if(!window.taskforge&&configured&&window.supabase?.createClient){supabase=window.supabase.createClient(config.url,config.anonKey);cloudReady=true;}
 function openLocalDB(){
  return new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("IndexedDB is not supported"));return;}
@@ -80,7 +80,7 @@ function cardHTML(t){const due=t.due?'<span class="due-date '+(overdue(t.due,t.s
 function openTask(t=null,s="todo"){editingId=t?.id||null;$("#dialogTitle").textContent=t?"Edit task":"Create a task";$("#taskTitle").value=t?.title||"";$("#taskDescription").value=t?.description||"";$("#taskPriority").value=t?.priority||"medium";$("#taskDue").value=t?.due||"";$("#taskStatus").value=t?.status||s;$("#taskDialog").showModal();$("#taskTitle").focus();}
 function closeTask(){$("#taskDialog").close();$("#taskForm").reset();editingId=null;}
 async function persist(task,operation="upsert"){
- if(!currentUser||!cloudReady){saveLocal();setStatus("Saved on this device");return;}
+ if(window.taskforge?.db||!currentUser||!cloudReady){try{await saveLocal();setStatus(window.taskforge?.db?"Saved in local SQLite database":"Saved on this device");}catch(error){setStatus("Local save failed: "+error.message,true);}return;}
  setStatus("Syncing…");
  const payload={id:task.id,user_id:currentUser.id,title:task.title,description:task.description||"",priority:task.priority,due_date:task.due||null,status:task.status,updated_at:new Date().toISOString()};
  let result;
@@ -98,13 +98,13 @@ async function handleSubmit(e){e.preventDefault();const title=$("#taskTitle").va
  let item;if(editingId){item=tasks.find(t=>t.id===editingId);Object.assign(item,data,{updatedAt:new Date().toISOString()});}
  else{item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,createdAt:new Date().toISOString()};tasks.unshift(item);}
  saveLocal();closeTask();render();await persist(item);}
-async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;t.status=status;t.updatedAt=new Date().toISOString();saveLocal();render();await persist(t);}
-async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;tasks=tasks.filter(x=>x.id!==id);saveLocal();render();await persist(t,"delete");}
+async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;t.status=status;t.updatedAt=new Date().toISOString();await saveLocal();render();await persist(t);}
+async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;tasks=tasks.filter(x=>x.id!==id);await saveLocal();render();await persist(t,"delete");}
 function exportTasks(){const blob=new Blob([JSON.stringify({app:"TaskForge",version:1,exportedAt:new Date().toISOString(),tasks},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="taskforge-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(a.href);}
 async function importTasks(file){try{const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.tasks;if(!Array.isArray(incoming))throw Error("This file does not contain a TaskForge task list.");
  const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
  if(!valid.length)throw Error("No valid tasks found.");if(!confirm("Import "+valid.length+" tasks? They will be added to your current board."))return;
- tasks=[...valid,...tasks];saveLocal();render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
+ tasks=[...valid,...tasks];await saveLocal();render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
 async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent=window.taskforge?"Your tasks are stored in a SQLite database on this computer. No account or internet connection is required.":"Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="On-device database";$("#footerStorage").textContent=window.taskforge?"Stored on this computer in a SQLite database.":"Stored on this device in this browser.";return;}
  $("#accountBtn").disabled=false;if(currentUser){$("#accountTitle").textContent="Cloud workspace connected";$("#accountDescription").textContent="Signed in as "+currentUser.email+". Your tasks sync with your Supabase database.";$("#profileName").textContent=currentUser.email;$("#storageMode").textContent="Cloud synced";$("#accountBtn").hidden=true;$("#signOutBtn").hidden=false;$("#footerStorage").textContent="Your tasks are synced to your cloud account.";}
  else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="On-device database";}}
