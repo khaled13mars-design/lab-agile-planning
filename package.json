@@ -30,7 +30,9 @@
       "styles.css",
       "supabase-config.js",
       "desktop/**/*",
-      "package.json"
+      "package.json",
+      "!desktop/**/*.test.cjs",
+      "!desktop/README.md"
     ],
     "directories": {
       "output": "dist"
@@ -50,7 +52,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*.node"
+    ]
   },
   "engines": {
     "node": ">=24"
