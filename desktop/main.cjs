@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, session } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createDatabase } = require("./database.cjs");
 
 let mainWindow;
+let browserView;
 let database;
 
 function isHttpUrl(value) {
@@ -15,6 +16,40 @@ function openDatabase() {
   const file = path.join(app.getPath("userData"), "database", "taskforge.db");
   database = createDatabase(file);
   return file;
+}
+
+function createBrowserView() {
+  browserView = new WebContentsView({
+    webPreferences: {
+      session: session.fromPartition("persist:taskforge-browser"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      autoplayPolicy: "user-gesture-required"
+    }
+  });
+  mainWindow.contentView.addChildView(browserView);
+  browserView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+  browserView.setVisible(false);
+  const contents = browserView.webContents;
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isHttpUrl(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  contents.on("will-navigate", (event, url) => {
+    if (!isHttpUrl(url)) event.preventDefault();
+  });
+  contents.on("will-redirect", (event, url) => {
+    if (!isHttpUrl(url)) event.preventDefault();
+  });
+  contents.on("did-navigate", (_event, url) => mainWindow?.webContents.send("taskforge:browser:navigate", url));
+  contents.on("did-navigate-in-page", (_event, url) => mainWindow?.webContents.send("taskforge:browser:navigate", url));
+  contents.on("did-fail-load", (_event, code, description, validatedURL, isMainFrame) => {
+    if (isMainFrame && code !== -3) mainWindow?.webContents.send("taskforge:browser:error", { code, description, url: validatedURL });
+  });
+  contents.loadURL("https://www.google.com").catch(error => mainWindow?.webContents.send("taskforge:browser:error", { description: error.message }));
 }
 
 function createWindow() {
@@ -29,50 +64,24 @@ function createWindow() {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
-      webviewTag: true
+      sandbox: true
     }
-  });
-
-  mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
-    if (!isHttpUrl(String(params.src || ""))) {
-      event.preventDefault();
-      return;
-    }
-    delete webPreferences.preload;
-    webPreferences.nodeIntegration = false;
-    webPreferences.contextIsolation = true;
-    webPreferences.sandbox = true;
-    webPreferences.webSecurity = true;
-    webPreferences.allowRunningInsecureContent = false;
-  });
-
-  mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
-    contents.setWindowOpenHandler(({ url }) => {
-      if (isHttpUrl(url)) shell.openExternal(url);
-      return { action: "deny" };
-    });
-    contents.on("will-navigate", (event, url) => {
-      if (!isHttpUrl(url)) event.preventDefault();
-    });
-  });
-
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (isHttpUrl(url)) shell.openExternal(url);
-    return { action: "deny" };
   });
 
   const appFileUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isHttpUrl(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith(appFileUrl)) event.preventDefault();
   });
-
-  mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
+  mainWindow.on("closed", () => { mainWindow = null; browserView = null; });
+  mainWindow.loadFile(path.join(__dirname, "..", "index.html")).then(createBrowserView);
 }
 
 app.whenReady().then(() => {
   openDatabase();
-
   ipcMain.handle("taskforge:db:get-all", () => database.getAll());
   ipcMain.handle("taskforge:db:replace-all", (_event, tasks) => database.replaceAll(tasks));
   ipcMain.handle("taskforge:db:get-path", () => path.join(app.getPath("userData"), "database", "taskforge.db"));
@@ -82,7 +91,6 @@ app.whenReady().then(() => {
     const destination = path.join(backupDir, `taskforge-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
     return database.backup(destination);
   });
-
   ipcMain.handle("taskforge:db:restore", async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       title: "Restore TaskForge database",
@@ -92,15 +100,30 @@ app.whenReady().then(() => {
     if (result.canceled || !result.filePaths[0]) return null;
     return database.readBackup(result.filePaths[0]);
   });
-  createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  ipcMain.handle("taskforge:browser:navigate", async (_event, url) => {
+    if (!browserView || !isHttpUrl(url)) throw new Error("Only HTTP and HTTPS websites can be opened.");
+    await browserView.webContents.loadURL(url);
+    return true;
   });
-});
+  ipcMain.handle("taskforge:browser:back", () => { if (browserView?.webContents.canGoBack()) browserView.webContents.goBack(); });
+  ipcMain.handle("taskforge:browser:forward", () => { if (browserView?.webContents.canGoForward()) browserView.webContents.goForward(); });
+  ipcMain.handle("taskforge:browser:reload", () => browserView?.webContents.reload());
+  ipcMain.on("taskforge:browser:set-bounds", (event, value) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || !browserView || !value) return;
+    const values = [value.x, value.y, value.width, value.height];
+    if (!values.every(Number.isFinite)) return;
+    const [contentWidth, contentHeight] = mainWindow.getContentSize();
+    const x = Math.max(0, Math.min(Math.round(value.x), contentWidth));
+    const y = Math.max(0, Math.min(Math.round(value.y), contentHeight));
+    const width = Math.max(0, Math.min(Math.round(value.width), contentWidth - x));
+    const height = Math.max(0, Math.min(Math.round(value.height), contentHeight - y));
+    if (!value.visible || width < 2 || height < 2) { browserView.setVisible(false); return; }
+    browserView.setBounds({ x, y, width, height });
+    browserView.setVisible(true);
+  });
+  createWindow();
+  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+}).catch(error => { dialog.showErrorBox("TaskForge could not start", error.message); app.quit(); });
 
-app.on("before-quit", () => {
-  if (database) { database.close(); database = null; }
-});
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+app.on("before-quit", () => { if (database) { database.close(); database = null; } });
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
