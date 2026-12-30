@@ -18,7 +18,7 @@ function openDatabase() {
   return file;
 }
 
-function createBrowserView() {
+function createBrowserView(initialUrl = null) {
   browserView = new WebContentsView({
     webPreferences: {
       session: session.fromPartition("persist:taskforge-browser"),
@@ -50,7 +50,7 @@ function createBrowserView() {
     if (isMainFrame && code !== -3) mainWindow?.webContents.send("taskforge:browser:error", { code, description, url: validatedURL });
   });
   mainWindow?.webContents.send("taskforge:browser:ready");
-  contents.loadURL("https://www.google.com").catch(error => mainWindow?.webContents.send("taskforge:browser:error", { description: error.message }));
+  if (initialUrl) contents.loadURL(initialUrl).catch(error => mainWindow?.webContents.send("taskforge:browser:error", { description: error.message }));
 }
 
 function createWindow() {
@@ -82,9 +82,7 @@ function createWindow() {
     if (browserView && !browserView.webContents.isDestroyed()) browserView.webContents.close();
     if (mainWindow === ownerWindow) { mainWindow = null; browserView = null; }
   });
-  mainWindow.loadFile(path.join(__dirname, "..", "index.html")).then(() => {
-    if (mainWindow === ownerWindow && !ownerWindow.isDestroyed()) createBrowserView();
-  }).catch(error => {
+  mainWindow.loadFile(path.join(__dirname, "..", "index.html")).catch(error => {
     dialog.showErrorBox("TaskForge window failed to load", error.message);
     if (!ownerWindow.isDestroyed()) ownerWindow.close();
   });
@@ -111,15 +109,16 @@ app.whenReady().then(() => {
     return database.readBackup(result.filePaths[0]);
   });
   ipcMain.handle("taskforge:browser:navigate", async (_event, url) => {
-    if (!browserView || !isHttpUrl(url)) throw new Error("Only HTTP and HTTPS websites can be opened.");
-    await browserView.webContents.loadURL(url);
+    if (!isHttpUrl(url)) throw new Error("Only HTTP and HTTPS websites can be opened.");
+    if (!browserView) createBrowserView(url);
+    else await browserView.webContents.loadURL(url);
     return true;
   });
   ipcMain.handle("taskforge:browser:back", () => { if (browserView?.webContents.canGoBack()) browserView.webContents.goBack(); });
   ipcMain.handle("taskforge:browser:forward", () => { if (browserView?.webContents.canGoForward()) browserView.webContents.goForward(); });
   ipcMain.handle("taskforge:browser:reload", () => browserView?.webContents.reload());
   ipcMain.on("taskforge:browser:set-bounds", (event, value) => {
-    if (!mainWindow || event.sender !== mainWindow.webContents || !browserView || !value) return;
+    if (!mainWindow || event.sender !== mainWindow.webContents || !value) return;
     const values = [value.x, value.y, value.width, value.height];
     if (!values.every(Number.isFinite)) return;
     const [contentWidth, contentHeight] = mainWindow.getContentSize();
@@ -127,7 +126,8 @@ app.whenReady().then(() => {
     const y = Math.max(0, Math.min(Math.round(value.y), contentHeight));
     const width = Math.max(0, Math.min(Math.round(value.width), contentWidth - x));
     const height = Math.max(0, Math.min(Math.round(value.height), contentHeight - y));
-    if (!value.visible || width < 2 || height < 2) { browserView.setVisible(false); return; }
+    if (!value.visible || width < 2 || height < 2) { browserView?.setVisible(false); return; }
+    if (!browserView) createBrowserView("https://www.google.com");
     browserView.setBounds({ x, y, width, height });
     browserView.setVisible(true);
   });
