@@ -147,4 +147,11 @@ if(browserView){
  browserView.addEventListener("did-navigate-in-page",e=>{$("#browserAddress").value=e.url;});
  browserView.addEventListener("will-navigate",e=>{if(!/^https?:\/\//i.test(e.url))e.preventDefault();});
 }
+if(window.taskforge?.db){
+ $("#backupDbBtn").hidden=false;
+ $("#backupDbBtn").addEventListener("click",async()=>{try{const path=await window.taskforge.db.backup();setStatus("Database backup saved: "+path);}catch(error){setStatus("Backup failed: "+error.message,true);}});
+}else{
+ $("#browser").hidden=true;
+ document.querySelector('a[href="#browser"]')?.setAttribute("hidden","");
+}
 $("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(()=>{render();initAuth();});
