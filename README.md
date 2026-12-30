@@ -19,7 +19,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 
 ### Run from source
 
-Requirements: Windows 10/11 x64 and Node.js 20 LTS or newer.
+Requirements: Windows 10/11 x64 and Node.js 24 LTS or newer.
 
 ```powershell
 npm install
