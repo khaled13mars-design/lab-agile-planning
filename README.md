@@ -11,13 +11,13 @@ A responsive Kanban task manager built with vanilla HTML, CSS and JavaScript. It
 - Dashboard statistics and completion rate
 - Dark mode, responsive layout and keyboard-accessible forms
 - Export a JSON backup and import tasks from a backup
-- Local-first mode using browser localStorage
+- Local-first mode using IndexedDB, a browser database stored on the user’s device
 - Optional Supabase email/password authentication and PostgreSQL cloud storage
 - Row-level security policy in the included database schema
 
 ## Run locally
 
-Open `index.html` in a modern browser. Local mode works immediately; no build tools or dependencies are needed.
+Open `index.html` in a modern browser. Local mode works immediately; no build tools or dependencies are needed. Tasks are stored in an IndexedDB database on that device, inside that browser profile. They do not leave the device unless the user enables optional Supabase cloud sync. Clearing browser site data can delete the local database, so use Export for backups.
 
 ## Enable cloud accounts and synchronization
 
@@ -52,7 +52,7 @@ See `supabase/schema.sql` for the PostgreSQL table, indexes, update trigger and 
 - HTML5, CSS3, vanilla JavaScript
 - Supabase JavaScript client (CDN, optional cloud mode)
 - Supabase Auth and PostgreSQL
-- Browser localStorage for local mode and theme preference
+- IndexedDB for the on-device task database; localStorage only for theme preference and one-time legacy-data migration
 
 ## Project structure
 
