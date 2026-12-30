@@ -14,10 +14,10 @@
     "test": "node --check app.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/database.cjs && node --test desktop/*.test.cjs"
   },
   "dependencies": {
-    "better-sqlite3": "^11.9.1"
+    "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
-    "electron": "^35.1.5",
+    "electron": "^45.8.3",
     "electron-builder": "^26.0.12"
   },
   "build": {
