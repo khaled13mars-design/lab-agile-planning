@@ -53,7 +53,7 @@ On first launch, if the SQLite database is empty, TaskForge checks for compatibl
 
 ## Integrated browser: current scope
 
-The Browser workspace embeds Chromium in an isolated Electron WebContentsView, allowing users to enter a URL or search the web from inside TaskForge. This uses Electron's supported native view architecture rather than the deprecated webview tag. Navigation, back, forward and reload are included. Typing a domain such as `example.com` opens that site directly. Optional cloud code is loaded only when cloud sync is configured, so the desktop app does not block startup on a third-party CDN.
+The Browser workspace embeds Chromium in an isolated Electron WebContentsView, allowing users to enter a URL or search the web from inside TaskForge. This uses Electron's supported native view architecture rather than Electron's less stable webview tag. Navigation, back, forward and reload are included. Typing a domain such as `example.com` opens that site directly. Optional cloud code is loaded only when cloud sync is configured, so the desktop app does not block startup on a third-party CDN.
 
 This is a browser foundation, not yet a fully autonomous research agent. AI-powered page summarization, extracting structured results from websites, multi-step browser automation, and task creation from research are planned follow-up capabilities. Some websites may block embedded browsers or require opening in the system browser.
 
