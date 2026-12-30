@@ -54,7 +54,7 @@ function openDatabase() {
     return file;
   }
 }
-function scheduleAutoBackup(delay = 120000) {
+function scheduleAutoBackup(delay = 30000) {
   if (autoBackupTimer) clearTimeout(autoBackupTimer);
   autoBackupTimer = setTimeout(() => { void createAutoBackup(); }, delay);
   autoBackupTimer.unref?.();
