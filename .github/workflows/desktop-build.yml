@@ -2,12 +2,10 @@ name: Build TaskForge Desktop
 on:
   push:
     branches: [main, "feature/taskforge-desktop"]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: taskforge-desktop-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   windows-installer:
     runs-on: windows-latest
