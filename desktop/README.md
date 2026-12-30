@@ -38,7 +38,6 @@ The application uses SQLite through the desktop main process. The renderer never
 
 Automatic backups are created 30 seconds after the last task change, and the 14 newest automatic copies are retained. Manual backups are also stored here:
 
-
 `%APPDATA%\taskforge\backups\`
 
 ## Existing browser data migration
