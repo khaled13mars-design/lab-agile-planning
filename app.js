@@ -138,27 +138,36 @@ $("#accountBtn").addEventListener("click",()=>{if(!cloudReady)return;$("#authMes
 $("#authForm").addEventListener("submit",async e=>{e.preventDefault();if(!supabase)return;$("#authMessage").textContent="Signing in…";const {error}=await supabase.auth.signInWithPassword({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:"Signed in successfully.";});
 $("#signUpBtn").addEventListener("click",async()=>{if(!supabase)return;$("#authMessage").textContent="Creating account…";const {data,error}=await supabase.auth.signUp({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:(data.session?"Account created and signed in.":"Account created. Check your email to confirm, then sign in.");});
 $("#signOutBtn").addEventListener("click",async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)setStatus(error.message,true);});
-// Integrated browser controls (desktop build only).
+// Integrated browser controls (desktop WebContentsView).
 const browserView=$("#browserView");
 function navigateBrowser(value){
- if(!browserView)return;
- let target=value.trim();
- if(!target)return;
+ if(!window.taskforge?.browser)return;
+ let target=value.trim();if(!target)return;
  if(!/^https?:\/\//i.test(target)){
   const looksLikeAddress=/^(localhost|127\.0\.0\.1|[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\:\d+)?)(?:\/.*)?$/i.test(target);
   target=looksLikeAddress?"https://"+target:"https://www.google.com/search?q="+encodeURIComponent(target);
  }
- try{const url=new URL(target);if(!["http:","https:"].includes(url.protocol))throw new Error("Only web addresses are supported.");browserView.loadURL(url.href);$("#browserAddress").value=url.href;}
+ try{const url=new URL(target);if(!["http:","https:"].includes(url.protocol))throw new Error("Only web addresses are supported.");$("#browserAddress").value=url.href;window.taskforge.browser.navigate(url.href).catch(error=>setStatus("Could not open address: "+error.message,true));}
  catch(error){setStatus("Could not open address: "+error.message,true);}
 }
-if(browserView){
+if(browserView&&window.taskforge?.browser){
  $("#browserForm").addEventListener("submit",e=>{e.preventDefault();navigateBrowser($("#browserAddress").value);});
- $("#browserBack").addEventListener("click",()=>{if(browserView.canGoBack())browserView.goBack();});
- $("#browserForward").addEventListener("click",()=>{if(browserView.canGoForward())browserView.goForward();});
- $("#browserReload").addEventListener("click",()=>browserView.reload());
- browserView.addEventListener("did-navigate",e=>{$("#browserAddress").value=e.url;});
- browserView.addEventListener("did-navigate-in-page",e=>{$("#browserAddress").value=e.url;});
- browserView.addEventListener("will-navigate",e=>{if(!/^https?:\/\//i.test(e.url))e.preventDefault();});
+ $("#browserBack").addEventListener("click",()=>window.taskforge.browser.back());
+ $("#browserForward").addEventListener("click",()=>window.taskforge.browser.forward());
+ $("#browserReload").addEventListener("click",()=>window.taskforge.browser.reload());
+ window.taskforge.browser.onNavigate(url=>{$("#browserAddress").value=url;});
+ window.taskforge.browser.onError(error=>setStatus("Browser load failed: "+(error.description||"network error"),true));
+ const updateBrowserBounds=()=>{
+  const rect=browserView.getBoundingClientRect();
+  const left=Math.max(0,rect.left),top=Math.max(0,rect.top),right=Math.min(window.innerWidth,rect.right),bottom=Math.min(window.innerHeight,rect.bottom);
+  const width=Math.max(0,right-left),height=Math.max(0,bottom-top);
+  window.taskforge.browser.setBounds({x:left,y:top,width,height,visible:width>1&&height>1&&document.visibilityState==="visible"});
+ };
+ const browserResizeObserver=new ResizeObserver(updateBrowserBounds);browserResizeObserver.observe(browserView);
+ window.addEventListener("scroll",updateBrowserBounds,{passive:true});window.addEventListener("resize",updateBrowserBounds);document.addEventListener("visibilitychange",updateBrowserBounds);
+ requestAnimationFrame(updateBrowserBounds);
+}else{
+ $("#browser").hidden=true;document.querySelector('a[href="#browser"]')?.setAttribute("hidden","");
 }
 if(window.taskforge?.db){
  $("#backupDbBtn").hidden=false;$("#restoreDbBtn").hidden=false;$("#openDataFolderBtn").hidden=false;
