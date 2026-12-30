@@ -145,7 +145,8 @@ function navigateBrowser(value){
  let target=value.trim();
  if(!target)return;
  if(!/^https?:\/\//i.test(target)){
-  target=/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(target)?"http://"+target:"https://www.google.com/search?q="+encodeURIComponent(target);
+  const looksLikeAddress=/^(localhost|127\.0\.0\.1|[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\:\d+)?)(?:\/.*)?$/i.test(target);
+  target=looksLikeAddress?"https://"+target:"https://www.google.com/search?q="+encodeURIComponent(target);
  }
  try{const url=new URL(target);if(!["http:","https:"].includes(url.protocol))throw new Error("Only web addresses are supported.");browserView.loadURL(url.href);$("#browserAddress").value=url.href;}
  catch(error){setStatus("Could not open address: "+error.message,true);}
