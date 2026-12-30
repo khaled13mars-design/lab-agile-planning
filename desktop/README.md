@@ -36,8 +36,7 @@ The database is created automatically at:
 
 The application uses SQLite through the desktop main process. The renderer never receives filesystem or SQLite access; it receives a narrow API through the isolated preload script.
 
-Automatic backups are created shortly after task changes and the 14 newest automatic copies are retained. Manual backups are also stored here:
-
+Automatic backups are created 30 seconds after the last task change, and the 14 newest automatic copies are retained. Manual backups are also stored here:
 
 
 `%APPDATA%\taskforge\backups\`
