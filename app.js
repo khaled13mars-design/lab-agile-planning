@@ -97,7 +97,7 @@ async function persist(task,operation="upsert"){
  let result;
  if(operation==="delete")result=await supabase.from("tasks").delete().eq("id",task.id).eq("user_id",currentUser.id);
  else result=await supabase.from("tasks").upsert(payload,{onConflict:"id"});
- if(result.error){setStatus("Cloud sync failed: "+result.error.message,true);saveLocal();return;}
+ if(result.error){setStatus("Cloud sync failed: "+result.error.message,true);try{await saveLocal();}catch(localError){setStatus("Cloud sync and local save failed: "+localError.message,true);}return;}
  setStatus("Synced to cloud");
 }
 async function refreshCloud(){if(!currentUser)return;setStatus("Loading cloud tasks…");const {data,error}=await supabase.from("tasks").select("*").order("created_at",{ascending:false});
