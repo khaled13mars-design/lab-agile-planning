@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("taskforge", Object.freeze({
     getAll: () => ipcRenderer.invoke("taskforge:db:get-all"),
     replaceAll: tasks => ipcRenderer.invoke("taskforge:db:replace-all", tasks),
     getPath: () => ipcRenderer.invoke("taskforge:db:get-path"),
-    backup: () => ipcRenderer.invoke("taskforge:db:backup")
+    backup: () => ipcRenderer.invoke("taskforge:db:backup"),
+    openDataFolder: () => ipcRenderer.invoke("taskforge:open-data-folder")
   })
 }));
