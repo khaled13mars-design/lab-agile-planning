@@ -32,7 +32,7 @@ function openDatabase() {
     const backupDir = path.join(app.getPath("userData"), "backups");
     let recoveredFrom = null;
     if (fs.existsSync(backupDir)) {
-      const backups = fs.readdirSync(backupDir).filter(name => /\\.(db|sqlite|sqlite3)$/i.test(name)).sort().reverse();
+      const backups = fs.readdirSync(backupDir).filter(name => /\.(db|sqlite|sqlite3)$/i.test(name)).sort().reverse();
       for (const name of backups) {
         try {
           const tasks = database.readBackup(path.join(backupDir, name));
