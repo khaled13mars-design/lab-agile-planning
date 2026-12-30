@@ -28,9 +28,9 @@ test("replaceAll is atomic and rejects invalid input", t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const db = createDatabase(path.join(dir, "taskforge.db"));
   t.after(() => db.close());
-  db.replaceAll([{ id: "safe", title: "Keep me" }]);
+  db.replaceAll([{ id: "safe", title: "Keep me", status: "todo", priority: "medium" }]);
   assert.throws(() => db.replaceAll(null), /array/);
-  assert.throws(() => db.replaceAll([{ id: "duplicate", title: "First" }, { id: "duplicate", title: "Second" }]));
+  assert.throws(() => db.replaceAll([{ id: "duplicate", title: "First", status: "todo", priority: "medium" }, { id: "duplicate", title: "Second", status: "todo", priority: "medium" }]));
   assert.equal(db.count(), 1);
   assert.equal(db.getAll()[0].id, "safe");
 });
@@ -64,7 +64,7 @@ test("SQLite backup is a readable independent database", async t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const source = createDatabase(path.join(dir, "source.db"));
   t.after(() => source.close());
-  source.replaceAll([{ id: "backup-task", title: "Backup me" }]);
+  source.replaceAll([{ id: "backup-task", title: "Backup me", status: "done", priority: "low" }]);
   const backupPath = await source.backup(path.join(dir, "backups", "copy.db"));
   const copy = createDatabase(backupPath);
   t.after(() => copy.close());
