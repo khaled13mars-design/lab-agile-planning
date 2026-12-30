@@ -1,5 +1,6 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, session } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 const { createDatabase } = require("./database.cjs");
 
@@ -15,10 +16,39 @@ function isHttpUrl(value) {
 
 function openDatabase() {
   const file = path.join(app.getPath("userData"), "database", "taskforge.db");
-  database = createDatabase(file);
-  return file;
+  try {
+    database = createDatabase(file);
+    return file;
+  } catch (openError) {
+    if (!fs.existsSync(file)) throw openError;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const preserved = `${file}.corrupt-${stamp}`;
+    fs.renameSync(file, preserved);
+    for (const suffix of ["-wal", "-shm"]) {
+      const sidecar = file + suffix;
+      if (fs.existsSync(sidecar)) fs.renameSync(sidecar, preserved + suffix);
+    }
+    database = createDatabase(file);
+    const backupDir = path.join(app.getPath("userData"), "backups");
+    let recoveredFrom = null;
+    if (fs.existsSync(backupDir)) {
+      const backups = fs.readdirSync(backupDir).filter(name => /\\.(db|sqlite|sqlite3)$/i.test(name)).sort().reverse();
+      for (const name of backups) {
+        try {
+          const tasks = database.readBackup(path.join(backupDir, name));
+          database.replaceAll(tasks);
+          recoveredFrom = name;
+          break;
+        } catch {}
+      }
+    }
+    const detail = recoveredFrom
+      ? `The damaged database was preserved as ${path.basename(preserved)}. Your tasks were recovered from ${recoveredFrom}.`
+      : `The damaged database was preserved as ${path.basename(preserved)}. No valid automatic backup was found, so TaskForge opened a new empty database. You can still inspect the preserved file in the database folder.`;
+    dialog.showErrorBox("TaskForge database recovery", detail);
+    return file;
+  }
 }
-
 function createBrowserView(initialUrl = null) {
   const browserSession = session.fromPartition("persist:taskforge-browser");
   if (!browserDownloadHandlerAttached) {
