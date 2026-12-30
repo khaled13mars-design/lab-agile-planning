@@ -99,8 +99,8 @@ async function handleSubmit(e){e.preventDefault();const title=$("#taskTitle").va
  let item;if(editingId){item=tasks.find(t=>t.id===editingId);Object.assign(item,data,{updatedAt:new Date().toISOString()});}
  else{item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,createdAt:new Date().toISOString()};tasks.unshift(item);}
  try{await saveLocal();}catch(error){setStatus("Could not save task: "+error.message,true);return;}closeTask();render();await persist(item);}
-async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;t.status=status;t.updatedAt=new Date().toISOString();await saveLocal();render();await persist(t);}
-async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;tasks=tasks.filter(x=>x.id!==id);await saveLocal();render();await persist(t,"delete");}
+async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;const previous=t.status;t.status=status;t.updatedAt=new Date().toISOString();try{await saveLocal();}catch(error){t.status=previous;render();setStatus("Could not save task: "+error.message,true);return;}render();await persist(t);}
+async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;const previous=tasks;tasks=tasks.filter(x=>x.id!==id);try{await saveLocal();}catch(error){tasks=previous;render();setStatus("Could not delete task: "+error.message,true);return;}render();await persist(t,"delete");}
 function exportTasks(){const blob=new Blob([JSON.stringify({app:"TaskForge",version:1,exportedAt:new Date().toISOString(),tasks},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="taskforge-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(a.href);}
 async function importTasks(file){try{const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.tasks;if(!Array.isArray(incoming))throw Error("This file does not contain a TaskForge task list.");
  const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
@@ -149,8 +149,10 @@ if(browserView){
  browserView.addEventListener("will-navigate",e=>{if(!/^https?:\/\//i.test(e.url))e.preventDefault();});
 }
 if(window.taskforge?.db){
- $("#backupDbBtn").hidden=false;
+ $("#backupDbBtn").hidden=false;$("#restoreDbBtn").hidden=false;$("#openDataFolderBtn").hidden=false;
  $("#backupDbBtn").addEventListener("click",async()=>{try{const path=await window.taskforge.db.backup();setStatus("Database backup saved: "+path);}catch(error){setStatus("Backup failed: "+error.message,true);}});
+ $("#restoreDbBtn").addEventListener("click",async()=>{try{const incoming=await window.taskforge.db.restore();if(!incoming)return;if(!confirm("Restore "+incoming.length+" tasks from this backup? Your current database will first be backed up."))return;await window.taskforge.db.backup();await window.taskforge.db.replaceAll(incoming);tasks=incoming;render();setStatus("Database restored successfully");}catch(error){setStatus("Restore failed: "+error.message,true);}});
+ $("#openDataFolderBtn").addEventListener("click",async()=>{try{const error=await window.taskforge.db.openDataFolder();if(error)setStatus("Could not open data folder: "+error,true);}catch(error){setStatus("Could not open data folder: "+error.message,true);}});
 }else{
  $("#browser").hidden=true;
  document.querySelector('a[href="#browser"]')?.setAttribute("hidden","");
