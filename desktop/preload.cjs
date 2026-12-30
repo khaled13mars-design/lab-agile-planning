@@ -15,7 +15,8 @@ contextBridge.exposeInMainWorld("taskforge", Object.freeze({
     getPath: () => ipcRenderer.invoke("taskforge:db:get-path"),
     backup: () => ipcRenderer.invoke("taskforge:db:backup"),
     restore: () => ipcRenderer.invoke("taskforge:db:restore"),
-    openDataFolder: () => ipcRenderer.invoke("taskforge:open-data-folder")
+    openDataFolder: () => ipcRenderer.invoke("taskforge:open-data-folder"),
+    onBackupError: callback => subscribe("taskforge:backup:error", callback)
   }),
   browser: Object.freeze({
     navigate: url => ipcRenderer.invoke("taskforge:browser:navigate", url),
