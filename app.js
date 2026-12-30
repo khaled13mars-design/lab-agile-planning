@@ -73,7 +73,8 @@ async function initLocalDB(){
 function setStatus(message,error=false){$("#syncStatus").textContent=message;$("#syncStatus").classList.toggle("error",error);}
 function escapeHTML(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function dateLabel(d){if(!d)return"";return new Date(d+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});}
-function overdue(d,s){return d&&s!=="done"&&d<new Date().toISOString().slice(0,10);}
+function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+function overdue(d,s){return d&&s!=="done"&&d<localDateKey();}
 function render(){
  const q=$("#searchInput").value.trim().toLowerCase(),p=$("#priorityFilter").value;
  const visible=tasks.filter(t=>(t.title+" "+(t.description||"")).toLowerCase().includes(q)&&(p==="all"||t.priority===p));
