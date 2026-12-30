@@ -1,7 +1,5 @@
 name: Build TaskForge Desktop
 on:
-  push:
-    branches: [feature/taskforge-desktop]
   pull_request:
     branches: [main]
   workflow_dispatch:
