@@ -18,6 +18,8 @@ npm test
 npm start
 ```
 
+`npm test` rebuilds the SQLite native module for Node.js before running the database tests. `npm start` and `npm run dist` rebuild it for the Electron runtime so the native ABI always matches the process that loads it.
+
 ## Build the Windows installer
 
 ```powershell
