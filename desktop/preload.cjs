@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("taskforge", Object.freeze({
     reload: () => ipcRenderer.invoke("taskforge:browser:reload"),
     setBounds: bounds => ipcRenderer.send("taskforge:browser:set-bounds", bounds),
     onNavigate: callback => subscribe("taskforge:browser:navigate", callback),
-    onError: callback => subscribe("taskforge:browser:error", callback)
+    onError: callback => subscribe("taskforge:browser:error", callback),
+    onReady: callback => subscribe("taskforge:browser:ready", callback)
   })
 }));
