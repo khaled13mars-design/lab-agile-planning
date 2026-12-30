@@ -11,7 +11,7 @@ TaskForge is a local-first productivity app. The repository now includes a Windo
 - Priorities, due dates, overdue indicators, search and filters
 - Dashboard statistics, dark mode, JSON import/export
 - SQLite database stored on the computer's local disk
-- First-launch migration from the previous TaskForge IndexedDB database
+- Best-effort migration from compatible local IndexedDB data; browser-profile data can be transferred using JSON export/import
 - Integrated browser for web search and website navigation
 - Persistent browser cookies/session partition
 - Automatic database creation and local backup support
@@ -47,7 +47,7 @@ The desktop renderer cannot access the filesystem or SQLite directly. A restrict
 
 ### Existing data migration
 
-On first launch, if the SQLite database is empty, TaskForge checks the earlier browser IndexedDB store and imports existing tasks. It also checks the legacy localStorage migration key. The original browser data is left intact.
+On first launch, if the SQLite database is empty, TaskForge checks for compatible IndexedDB data available to the desktop origin and imports it, and also checks the legacy localStorage migration key. Browser data stored under a different origin or inside a separate Chrome/Edge profile cannot be read directly by Electron. To move tasks from the hosted web edition, open it in your browser, choose Export, then use Import in TaskForge Desktop. The source browser data is left intact.
 
 ## Integrated browser: current scope
 
