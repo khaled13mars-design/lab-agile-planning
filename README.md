@@ -23,6 +23,7 @@ Requirements: Windows 10/11 x64 and Node.js 24 LTS or newer.
 
 ```powershell
 npm install
+npm test
 npm start
 ```
 
@@ -69,6 +70,8 @@ Optional Supabase authentication and cloud synchronization remain available for 
 ├── desktop/
 │   ├── main.cjs
 │   ├── preload.cjs
+│   ├── database.cjs
+│   ├── database.test.cjs
 │   └── README.md
 ├── index.html
 ├── styles.css
