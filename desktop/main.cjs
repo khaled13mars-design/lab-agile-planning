@@ -49,6 +49,7 @@ function createBrowserView() {
   contents.on("did-fail-load", (_event, code, description, validatedURL, isMainFrame) => {
     if (isMainFrame && code !== -3) mainWindow?.webContents.send("taskforge:browser:error", { code, description, url: validatedURL });
   });
+  mainWindow?.webContents.send("taskforge:browser:ready");
   contents.loadURL("https://www.google.com").catch(error => mainWindow?.webContents.send("taskforge:browser:error", { description: error.message }));
 }
 
