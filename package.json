@@ -8,8 +8,8 @@
   "private": true,
   "scripts": {
     "start": "npm run rebuild:electron && electron .",
-    "dist": "npm run rebuild:electron && electron-builder --win nsis",
-    "pack": "npm run rebuild:electron && electron-builder --dir",
+    "dist": "npm run rebuild:electron && electron-builder --win nsis --publish never",
+    "pack": "npm run rebuild:electron && electron-builder --dir --publish never",
     "test": "node --check app.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/database.cjs && npm rebuild better-sqlite3 && node --test desktop/*.test.cjs",
     "rebuild:electron": "electron-builder install-app-deps"
   },
