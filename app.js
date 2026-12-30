@@ -17,6 +17,7 @@ function readLocalTasks(){
  return new Promise((resolve,reject)=>{const tx=localDB.transaction("tasks","readonly"),req=tx.objectStore("tasks").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
 }
 function saveLocal(){
+ if(window.taskforge?.db)return window.taskforge.db.replaceAll(tasks);
  if(!localDB)return Promise.resolve();
  return new Promise((resolve,reject)=>{
   const tx=localDB.transaction("tasks","readwrite"),store=tx.objectStore("tasks");
@@ -25,6 +26,27 @@ function saveLocal(){
  });
 }
 async function initLocalDB(){
+ if(window.taskforge?.db){
+  try{
+   tasks=await window.taskforge.db.getAll();
+   if(!tasks.length){
+    try{
+     localDB=await openLocalDB();
+     const legacy=await readLocalTasks();
+     if(legacy.length){tasks=legacy;await window.taskforge.db.replaceAll(tasks);}
+     localDB?.close();localDB=null;
+    }catch{localDB=null;}
+    if(!tasks.length){
+     try{const legacy=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(legacy)&&legacy.length){tasks=legacy;await window.taskforge.db.replaceAll(tasks);}}
+     catch{}
+    }
+   }
+   setStatus("Saved in local SQLite database");
+   $("#storageMode").textContent="Local SQLite database";
+   $("#footerStorage").textContent="Stored on this computer · SQLite";
+  }catch(error){setStatus("SQLite database error: "+error.message,true);}
+  return;
+ }
  try{
   localDB=await openLocalDB();
   tasks=await readLocalTasks();
@@ -83,7 +105,7 @@ async function importTasks(file){try{const parsed=JSON.parse(await file.text()),
  const valid=incoming.filter(t=>t&&typeof t.title==="string"&&["todo","progress","done"].includes(t.status)&&["high","medium","low"].includes(t.priority)).map(t=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),title:t.title.slice(0,90),description:String(t.description||"").slice(0,300),priority:t.priority,due:t.due||t.due_date||"",status:t.status,createdAt:new Date().toISOString()}));
  if(!valid.length)throw Error("No valid tasks found.");if(!confirm("Import "+valid.length+" tasks? They will be added to your current board."))return;
  tasks=[...valid,...tasks];saveLocal();render();for(const t of valid)await persist(t);alert("Imported "+valid.length+" tasks.");}catch(e){alert("Import failed: "+e.message);}}
-async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent="Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="On-device database";$("#footerStorage").textContent="Stored on this device in this browser.";return;}
+async function updateAccount(){if(!cloudReady){$("#accountTitle").textContent="Local mode";$("#accountDescription").textContent=window.taskforge?"Your tasks are stored in a SQLite database on this computer. No account or internet connection is required.":"Your tasks are stored in a local database on this device. No account or internet connection is required.";$("#accountBtn").textContent="Cloud setup required";$("#accountBtn").disabled=true;$("#storageMode").textContent="On-device database";$("#footerStorage").textContent=window.taskforge?"Stored on this computer in a SQLite database.":"Stored on this device in this browser.";return;}
  $("#accountBtn").disabled=false;if(currentUser){$("#accountTitle").textContent="Cloud workspace connected";$("#accountDescription").textContent="Signed in as "+currentUser.email+". Your tasks sync with your Supabase database.";$("#profileName").textContent=currentUser.email;$("#storageMode").textContent="Cloud synced";$("#accountBtn").hidden=true;$("#signOutBtn").hidden=false;$("#footerStorage").textContent="Your tasks are synced to your cloud account.";}
  else{$("#accountTitle").textContent="Cloud sync available";$("#accountDescription").textContent="Sign in or create an account to sync tasks across devices.";$("#accountBtn").textContent="Sign in / Create account";$("#accountBtn").hidden=false;$("#signOutBtn").hidden=true;$("#storageMode").textContent="On-device database";}}
 async function initAuth(){if(!cloudReady){await updateAccount();return;}
@@ -104,4 +126,25 @@ $("#accountBtn").addEventListener("click",()=>{if(!cloudReady)return;$("#authMes
 $("#authForm").addEventListener("submit",async e=>{e.preventDefault();if(!supabase)return;$("#authMessage").textContent="Signing in…";const {error}=await supabase.auth.signInWithPassword({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:"Signed in successfully.";});
 $("#signUpBtn").addEventListener("click",async()=>{if(!supabase)return;$("#authMessage").textContent="Creating account…";const {data,error}=await supabase.auth.signUp({email:$("#authEmail").value.trim(),password:$("#authPassword").value});$("#authMessage").textContent=error?error.message:(data.session?"Account created and signed in.":"Account created. Check your email to confirm, then sign in.");});
 $("#signOutBtn").addEventListener("click",async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)setStatus(error.message,true);});
+// Integrated browser controls (desktop build only).
+const browserView=$("#browserView");
+function navigateBrowser(value){
+ if(!browserView)return;
+ let target=value.trim();
+ if(!target)return;
+ if(!/^https?:\/\//i.test(target)){
+  target=/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(target)?"http://"+target:"https://www.google.com/search?q="+encodeURIComponent(target);
+ }
+ try{const url=new URL(target);if(!["http:","https:"].includes(url.protocol))throw new Error("Only web addresses are supported.");browserView.loadURL(url.href);$("#browserAddress").value=url.href;}
+ catch(error){setStatus("Could not open address: "+error.message,true);}
+}
+if(browserView){
+ $("#browserForm").addEventListener("submit",e=>{e.preventDefault();navigateBrowser($("#browserAddress").value);});
+ $("#browserBack").addEventListener("click",()=>{if(browserView.canGoBack())browserView.goBack();});
+ $("#browserForward").addEventListener("click",()=>{if(browserView.canGoForward())browserView.goForward();});
+ $("#browserReload").addEventListener("click",()=>browserView.reload());
+ browserView.addEventListener("did-navigate",e=>{$("#browserAddress").value=e.url;});
+ browserView.addEventListener("did-navigate-in-page",e=>{$("#browserAddress").value=e.url;});
+ browserView.addEventListener("will-navigate",e=>{if(!/^https?:\/\//i.test(e.url))e.preventDefault();});
+}
 $("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});initLocalDB().then(()=>{render();initAuth();});
