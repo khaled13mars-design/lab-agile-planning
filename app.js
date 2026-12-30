@@ -93,12 +93,12 @@ async function persist(task,operation="upsert"){
 async function refreshCloud(){if(!currentUser)return;setStatus("Loading cloud tasks…");const {data,error}=await supabase.from("tasks").select("*").order("created_at",{ascending:false});
  if(error){setStatus("Could not load cloud tasks: "+error.message,true);return;}
  tasks=(data||[]).map(r=>({id:r.id,title:r.title,description:r.description||"",priority:r.priority,due:r.due_date||"",status:r.status,createdAt:r.created_at,updatedAt:r.updated_at}));
- saveLocal();render();setStatus("Synced to cloud");}
+ try{await saveLocal();}catch(error){setStatus("Could not cache cloud tasks locally: "+error.message,true);return;}render();setStatus("Synced to cloud");}
 async function handleSubmit(e){e.preventDefault();const title=$("#taskTitle").value.trim();if(!title)return;
  const data={title,description:$("#taskDescription").value.trim(),priority:$("#taskPriority").value,due:$("#taskDue").value,status:$("#taskStatus").value};
  let item;if(editingId){item=tasks.find(t=>t.id===editingId);Object.assign(item,data,{updatedAt:new Date().toISOString()});}
  else{item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,createdAt:new Date().toISOString()};tasks.unshift(item);}
- saveLocal();closeTask();render();await persist(item);}
+ try{await saveLocal();}catch(error){setStatus("Could not save task: "+error.message,true);return;}closeTask();render();await persist(item);}
 async function moveTask(id,status){const t=tasks.find(x=>x.id===id);if(!t)return;t.status=status;t.updatedAt=new Date().toISOString();await saveLocal();render();await persist(t);}
 async function deleteTask(id){const t=tasks.find(x=>x.id===id);if(!t||!confirm("Delete this task?"))return;tasks=tasks.filter(x=>x.id!==id);await saveLocal();render();await persist(t,"delete");}
 function exportTasks(){const blob=new Blob([JSON.stringify({app:"TaskForge",version:1,exportedAt:new Date().toISOString(),tasks},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="taskforge-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(a.href);}
