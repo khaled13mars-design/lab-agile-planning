@@ -5,16 +5,21 @@ const Database = require("better-sqlite3");
 function createDatabase(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const db = new Database(filePath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS tasks (
-      id TEXT PRIMARY KEY,
-      payload TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS tasks_updated_at_idx ON tasks(updated_at);
-  `);
+  try {
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS tasks (
+        id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS tasks_updated_at_idx ON tasks(updated_at);
+    `);
+  } catch (error) {
+    try { db.close(); } catch {}
+    throw error;
+  }
 
   const getAll = () => db.prepare("SELECT payload FROM tasks ORDER BY updated_at DESC")
     .all().map(row => JSON.parse(row.payload));
