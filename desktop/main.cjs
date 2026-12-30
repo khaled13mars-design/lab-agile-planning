@@ -34,12 +34,15 @@ function openDatabase() {
     const backupDir = path.join(app.getPath("userData"), "backups");
     let recoveredFrom = null;
     if (fs.existsSync(backupDir)) {
-      const backups = fs.readdirSync(backupDir).filter(name => /\.(db|sqlite|sqlite3)$/i.test(name)).sort().reverse();
-      for (const name of backups) {
+      const backups = fs.readdirSync(backupDir)
+        .filter(name => /\.(db|sqlite|sqlite3)$/i.test(name))
+        .map(name => ({ name, modified: fs.statSync(path.join(backupDir, name)).mtimeMs }))
+        .sort((a, b) => b.modified - a.modified);
+      for (const backup of backups) {
         try {
-          const tasks = database.readBackup(path.join(backupDir, name));
+          const tasks = database.readBackup(path.join(backupDir, backup.name));
           database.replaceAll(tasks);
-          recoveredFrom = name;
+          recoveredFrom = backup.name;
           break;
         } catch {}
       }
