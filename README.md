@@ -45,7 +45,7 @@ Manual database backups are stored in:
 
 `%APPDATA%\taskforge\backups\`
 
-The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the exact active data directory on your PC. Use **Backup database** to create a consistent SQLite backup, or **Restore database** to validate and restore a `.db` backup. TaskForge first creates a safety backup of the current database before restoring.
+The desktop renderer cannot access the filesystem or SQLite directly. A restricted preload bridge exposes only the database operations the UI needs. Use **Open data folder** in the app to open the folder containing the active SQLite database on your PC. Use **Backup database** to create a consistent SQLite backup, or **Restore database** to validate and restore a `.db` backup. TaskForge first creates a safety backup of the current database before restoring.
 
 ### Existing data migration
 
